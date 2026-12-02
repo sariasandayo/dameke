@@ -187,6 +187,10 @@ const KNOWN_CHAMPIONS_ONLY_SLUGS = {
   'イキリンコ(ホワイトフェザー)': 'squawkabillyyellow',
   // イルカマン(パルデア): フォルム別の独立エントリはなく、単一の「palafin」に統合。
   'イルカマン(マイティ)': 'palafin',
+  // ゲッコウガ(特性「きずなへんげ」、レギュレーションM-D〜): PokeAPI の数値ID(10117)は
+  // サトシゲッコウガ(greninja-ash)を指すが、チャンピオンズで使えるのは変身しない
+  // きずなへんげの姿(Showdown の greninjabond)。実際のエントリ名は未確認(2026-12-02)。
+  'ゲッコウガ(サトシ)': 'greninjabond',
 };
 
 // PokeAPIの数値IDが基本種と衝突する等の理由で、自動橋渡しでは正しく区別できず、かつ
