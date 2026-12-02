@@ -37,6 +37,13 @@
     var m = String(name || '').match(/^(.+?)\(([^)]+)\)$/);
     return m ? (m[1] + '_' + m[2]) : name;
   }
+  // ポケモン管理に保存された特性を、そのポケモンで使う特性にする(v3.0.0)。メガシンカの姿は「メガシンカ前の
+  // 特性」が保存されているので、その姿の特性でなければメガシンカの姿の特性にする。それ以外はそのまま。
+  function abilityForSavedEntry(pokemon, abilityId){
+    var D = window.DAMEKE_DATA;
+    if(pokemon && D && D.isMegaForm && D.isMegaForm(pokemon) && Array.isArray(pokemon.abilities) && pokemon.abilities.length && pokemon.abilities.indexOf(abilityId) < 0) return pokemon.abilities[0];
+    return abilityId;
+  }
   // チャンピオンズ参戦済み(覚える技データがある)かどうか。
   function hasChampionsEntry(p){
     var LS = window.DAMEKE_LEARNSETS;
@@ -141,6 +148,7 @@
     NATURE_STAT_MAP: NATURE_STAT_MAP,
     learnsetKeyFor: learnsetKeyFor,
     hasChampionsEntry: hasChampionsEntry,
+    abilityForSavedEntry: abilityForSavedEntry,
     fillSelect: fillSelect,
     kanaNormalize: kanaNormalize,
     formatDateTime: formatDateTime,

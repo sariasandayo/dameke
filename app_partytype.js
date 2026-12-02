@@ -518,7 +518,7 @@
       var m = (members||[])[i];
       var pokemon = m && m.pokemonId ? DATA.pokemons.find(function(p){ return p.id===m.pokemonId; }) : null;
       var abilityValid = m && m.abilityId && m.abilityId !== 'none' && m.abilityId !== 'なし';
-      slots[i] = { pokemon: pokemon || null, abilityName: (pokemon && abilityValid) ? m.abilityId : null };
+      slots[i] = { pokemon: pokemon || null, abilityName: (pokemon && abilityValid) ? window.DAMEKE_COMMON.abilityForSavedEntry(pokemon, m.abilityId) : null };
     }
     renderSlots();
     renderResults();

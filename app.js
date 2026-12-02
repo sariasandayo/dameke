@@ -2455,6 +2455,7 @@ window.__damekeFmtFaintPct = fmtFaintPct;
     // そのため、'change' 頼みで再描画しているフォルムチェンジボタン(v091)がそのままでは
     // 攻防交代前の状態を表示し続けてしまう -- 直接再描画を呼んで同期する。
     if(window.__damekeRenderFormButtons) window.__damekeRenderFormButtons();
+    if(window.__damekeSwapPreMegaMemory) window.__damekeSwapPreMegaMemory();
     if(window.__damekeCalculate) window.__damekeCalculate(); // the one recalculation for this swap
   }
 
@@ -3229,8 +3230,19 @@ window.__damekeFmtFaintPct = fmtFaintPct;
       else dispatch(pokemonSelect('A') || pokemonSelect('D'));
     }, 40);
   }
+  // 各側の、直前のメガシンカ前の姿(メガシンカを戻すときに、その姿へ戻すため。v3.0.0)。
+  // メガゲッコウガはゲッコウガ・ゲッコウガ(サトシ)のどちらからもなれるので、どちらから来たかを覚えておく。
+  // preMegaAbility: ポケモン管理から呼び出したメガシンカの姿の、保存されているメガシンカ前の特性(戻したときに入れる)。
+  var preMegaMemory = { A: null, D: null }, preMegaAbility = { A: null, D: null };
+  function rememberPreMega(side, p){ if(p && !(D.isMegaForm && D.isMegaForm(p))){ preMegaMemory[side] = p.name; preMegaAbility[side] = null; } }
+  window.__damekeSetPreMegaMemory = function(side, name, ability){ preMegaMemory[side] = name || null; preMegaAbility[side] = ability || null; };
+  window.__damekeGetPreMegaMemory = function(side){ return preMegaMemory[side] || null; };
+  window.__damekeSwapPreMegaMemory = function(){ var t = preMegaMemory.A; preMegaMemory.A = preMegaMemory.D; preMegaMemory.D = t; t = preMegaAbility.A; preMegaAbility.A = preMegaAbility.D; preMegaAbility.D = t; };
   function commitPokemon(side, p, withLinked){
     if(!p) return false;
+    // メガシンカの姿へ切り替える直前の姿(メガシンカ前)を覚える。メガシンカ前の姿を選んだときも覚える。
+    rememberPreMega(side, selectedPokemon(side));
+    rememberPreMega(side, p);
     syncing = true;
     setSelectSilent(pokemonSelect(side), p.name);
     // The form-change runtime is the single owner of displayed base-type updates after Pokemon or form changes.
@@ -3379,8 +3391,18 @@ window.__damekeFmtFaintPct = fmtFaintPct;
       var teraCheckVal = optionText(kind === 'tera' ? srcSel : teraSelect(side));
       if(p.formLinkedTerastal && teraCheckVal !== p.formLinkedTerastal) lost = true;
       if(lost){
-        var base = D.getFormDefaultPokemon(p);
-        if(base && base.name !== p.name) commitPokemon(side, base, false);
+        // メガシンカを戻すときは、メガシンカ前の姿へ戻す(メガゲッコウガ → 元がゲッコウガ(サトシ)ならそちら)。
+        var wasMega = !!(D.isMegaForm && D.isMegaForm(p) && D.getPreMegaForm);
+        var base = wasMega ? D.getPreMegaForm(p, preMegaMemory[side]) : D.getFormDefaultPokemon(p);
+        var keepAbility = wasMega ? preMegaAbility[side] : null;
+        if(base && base.name !== p.name){
+          commitPokemon(side, base, false);
+          // ポケモン管理から呼び出したメガシンカの姿なら、保存されているメガシンカ前の特性に戻す。
+          if(keepAbility && Array.isArray(base.abilities) && base.abilities.indexOf(keepAbility) >= 0){
+            var abSel = abilitySelect(side);
+            if(abSel){ setSelectSilent(abSel, keepAbility); dispatch(abSel); }
+          }
+        }
       }
     }
     // フォルムは変わらなかった(または既にテラスタル連動フォルムのままの)場合でも、対象種族が

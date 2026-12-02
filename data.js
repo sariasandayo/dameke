@@ -76,7 +76,48 @@
   D.findFormByLinkedItem = function(pokemonOrName, itemName){
     var p = typeof pokemonOrName === 'string' ? findPokemon(pokemonOrName) : pokemonOrName;
     if(!p || !p.formGroup || !itemName) return null;
-    return candidates(p.formGroup).find(function(c){ return c.formLinkedItem1 === itemName || c.formLinkedItem2 === itemName; }) || null;
+    var hits = candidates(p.formGroup).filter(function(c){ return c.formLinkedItem1 === itemName || c.formLinkedItem2 === itemName; });
+    // 同じ持ち物で複数の姿になりうる場合(ニャオニクスナイト → メガニャオニクス(オス)/(メス))は、
+    // 性別の決まった姿どうしを対応させる(メスからはメガニャオニクス(メス))。
+    if(hits.length > 1){
+      var sex = p.formLinkedSex || p.fixedGender;
+      if(sex){
+        var same = hits.find(function(c){ return (c.formLinkedSex || c.fixedGender) === sex; });
+        if(same) return same;
+      }
+    }
+    return hits[0] || null;
+  };
+  // メガシンカの姿かどうか。
+  function isMegaForm(p){ return !!(p && /^メガ/.test(String(p.formLabel || p.formKey || ''))); }
+  D.isMegaForm = isMegaForm;
+  // メガシンカの姿 mega になりうる、メガシンカ前の姿の一覧(フォルムの並び順)。
+  // 例: メガゲッコウガ ← ゲッコウガ / ゲッコウガ(サトシ)、メガニャオニクス(メス) ← ニャオニクス(メス)。
+  D.getPreMegaForms = function(pokemonOrName){
+    var m = typeof pokemonOrName === 'string' ? findPokemon(pokemonOrName) : pokemonOrName;
+    if(!isMegaForm(m) || !m.formGroup) return [];
+    var items = [m.formLinkedItem1, m.formLinkedItem2].filter(Boolean);
+    return candidates(m.formGroup).filter(function(c){
+      if(isMegaForm(c)) return false;
+      return items.some(function(it){ var t = D.findFormByLinkedItem(c, it); return t && t.name === m.name; });
+    });
+  };
+  // メガシンカを戻したときの姿(メガシンカ前の姿)。メガシンカの姿でなければ、その姿自身を返す。
+  // メガシンカ前の姿が複数ありうるとき(メガゲッコウガ)は、hint(直前の姿の名前、またはメガシンカ前の
+  // 特性。ゲッコウガ(サトシ)なら「きずなへんげ」)で決め、決まらなければフォルムの並び順で最初の姿。
+  D.getPreMegaForm = function(pokemonOrName, hint){
+    var m = typeof pokemonOrName === 'string' ? findPokemon(pokemonOrName) : pokemonOrName;
+    if(!m) return null;
+    if(!isMegaForm(m)) return m;
+    var list = D.getPreMegaForms(m);
+    if(!list.length) return D.getFormDefaultPokemon(m);
+    if(hint){
+      var byName = list.find(function(c){ return c.name === hint || c.id === hint; });
+      if(byName) return byName;
+      var byAbility = list.filter(function(c){ return Array.isArray(c.abilities) && c.abilities.indexOf(hint) >= 0; });
+      if(byAbility.length === 1) return byAbility[0];
+    }
+    return list[0];
   };
   D.findFormByLinkedTerastal = function(pokemonOrName, teraType){
     var p = typeof pokemonOrName === 'string' ? findPokemon(pokemonOrName) : pokemonOrName;

@@ -189,7 +189,7 @@
     ensureAbilityOptions(selectedPokemon);
     var abilitySelect = q('damekeComplementAbility');
     if(entry.abilityId && entry.abilityId !== 'none' && entry.abilityId !== 'なし'){
-      abilitySelect.value = entry.abilityId;
+      abilitySelect.value = window.DAMEKE_COMMON.abilityForSavedEntry(selectedPokemon, entry.abilityId);
       if(abilitySelect._v082hRefreshOptions) abilitySelect._v082hRefreshOptions();
     }
     renderAll();

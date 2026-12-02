@@ -477,7 +477,7 @@
     renderAll();
     if(entry.abilityId && entry.abilityId !== 'none' && entry.abilityId !== 'なし'){
       var abilitySelect = q('damekeCoverageAbility');
-      abilitySelect.value = entry.abilityId;
+      abilitySelect.value = window.DAMEKE_COMMON.abilityForSavedEntry(selectedPokemon, entry.abilityId);
       if(abilitySelect._v082hRefreshOptions) abilitySelect._v082hRefreshOptions();
       if(abilitySelect.value === 'メガソーラー') q('damekeCoverageWeather').value = 'にほんばれ';
       computeAndRenderOutput();

@@ -1314,11 +1314,21 @@
       var move2Tera = val('move2AttackerTeraType');
       if(move2Tera && move2Tera !== 'なし') teraType = move2Tera;
     }
+    // メガシンカの姿を保存するときは、特性欄にメガシンカ後の特性が入っている。メガシンカ前の姿の特性が
+    // 1つに決まる場合(ゲッコウガ(サトシ)=きずなへんげ)は、メガシンカ前の特性として保存する
+    // (ポケモン管理は「メガ前特性」を保存し、これでメガシンカを戻したときの姿も決まる。v3.0.0)。
+    var abilityId = val(side+'AbilitySelect');
+    var Dd = D(), savedPokemon = findPokemonById(pokemonId);
+    if(savedPokemon && Dd.isMegaForm && Dd.isMegaForm(savedPokemon) && Dd.getPreMegaForm){
+      var memo = window.__damekeGetPreMegaMemory ? window.__damekeGetPreMegaMemory(side === 'attacker' ? 'A' : 'D') : null;
+      var preForm = Dd.getPreMegaForm(savedPokemon, memo);
+      if(preForm && Array.isArray(preForm.abilities) && preForm.abilities.length === 1 && preForm.abilities.indexOf(abilityId) < 0) abilityId = preForm.abilities[0];
+    }
     return {
       pokemonId: pokemonId,
       nickname: '',
       gender: val(side+'SexSelect'),
-      abilityId: val(side+'AbilitySelect'),
+      abilityId: abilityId,
       itemId: val(side+'ItemSelect'),
       teraType: teraType,
       nature: val(side+'_nature') || 'まじめ',
@@ -1376,12 +1386,24 @@
     var pokemon = findPokemonById(entry.pokemonId);
     if(pokemon && window.__damekeCommitPokemonForm){
       window.__damekeCommitPokemonForm(side === 'attacker' ? 'A' : 'D', pokemon, false);
+      // メガシンカの姿を呼び出したときは、メガシンカを戻したときの姿を保存された特性から決めておく
+      // (メガゲッコウガ+きずなへんげ → 戻すとゲッコウガ(サトシ))。
+      var Dd = D();
+      if(Dd.isMegaForm && Dd.isMegaForm(pokemon) && Dd.getPreMegaForm && window.__damekeSetPreMegaMemory){
+        var pre = Dd.getPreMegaForm(pokemon, entry.abilityId);
+        window.__damekeSetPreMegaMemory(side === 'attacker' ? 'A' : 'D', pre ? pre.name : null, entry.abilityId);
+      }
     } else {
       setVal(side+'Select', entry.pokemonId);
     }
     // commitPokemonForm は種族デフォルトの特性・性別を当てるため、保存された値でこの後に上書きする。
     setVal(side+'SexSelect', entry.gender);
-    setVal(side+'AbilitySelect', entry.abilityId);
+    // メガシンカの姿は、保存されている特性(メガシンカ前の特性)ではなく、メガシンカの姿の特性で計算する
+    // (保存されている特性は、メガシンカを戻したときに使う。v3.0.0 で修正。以前はメガシンカ前の特性のまま計算していた)。
+    var loadAbility = entry.abilityId;
+    var DdA = D();
+    if(pokemon && DdA.isMegaForm && DdA.isMegaForm(pokemon) && Array.isArray(pokemon.abilities) && pokemon.abilities.length && pokemon.abilities.indexOf(loadAbility) < 0) loadAbility = pokemon.abilities[0];
+    setVal(side+'AbilitySelect', loadAbility);
     setVal(side+'ItemSelect', entry.itemId);
     // 技①・技②のテラスタル欄は選択肢が絞り込まれている場合があるため、直接.valueへ書き込む前に
     // 一旦全タイプへ選択肢を戻しておく(絞り込まれたままだと復元先の<option>が存在せず代入が
@@ -1476,6 +1498,22 @@
     var list = Ddata.getFormCandidates(p);
     return list.find(function(c){ return String(c.formLabel||'').indexOf('メガ') === 0; }) || null;
   }
+  // メガシンカ切り替えの基準にする「メガシンカ前の姿」(v3.0.0)。
+  // ・保存されているのがメガシンカの姿なら、保存されているメガシンカ前の特性(hint)で決める
+  //   (メガゲッコウガは、特性がきずなへんげならゲッコウガ(サトシ)、それ以外はゲッコウガ)。
+  // ・メガシンカ前の姿そのもの(ゲッコウガ(サトシ)・ニャオニクス(メス)など)なら、その姿。
+  // ・それ以外は従来どおりフォルムの基本形。
+  function preMegaBaseForm(Ddata, pokemon, hint){
+    if(!pokemon) return pokemon;
+    if(Ddata.isMegaForm && Ddata.getPreMegaForm && Ddata.isMegaForm(pokemon)) return Ddata.getPreMegaForm(pokemon, hint);
+    if(Ddata.getPreMegaForms && Ddata.getFormCandidates){
+      var isSource = Ddata.getFormCandidates(pokemon).some(function(c){
+        return Ddata.isMegaForm(c) && Ddata.getPreMegaForms(c).some(function(x){ return x.name === pokemon.name; });
+      });
+      if(isSource) return pokemon;
+    }
+    return Ddata.getFormDefaultPokemon ? Ddata.getFormDefaultPokemon(pokemon) : pokemon;
+  }
   function entryHasAscentMove(entry){
     return !!(entry && Array.isArray(entry.moves) && entry.moves.indexOf(RAYQUAZA_ASCENT_MOVE) >= 0);
   }
@@ -1495,7 +1533,7 @@
     // のがメガ前・メガ後どちらの姿でも同じように扱えるよう、常にそのフォルムグループの基本形
     // (baseForm)を基準にmegaFormを求める。保存済みポケモンがメガ後の姿そのものである場合は、
     // 初期状態からトグルをON(isMega=true)にして表示する。
-    var baseForm = (pokemon && Ddata.getFormDefaultPokemon) ? Ddata.getFormDefaultPokemon(pokemon) : pokemon;
+    var baseForm = pokemon ? preMegaBaseForm(Ddata, pokemon, entry.abilityId) : pokemon;
     var megaForm, megaToggleEnabled;
     if(isRayquazaFormGroup(pokemon)){
       // レックウザ系統は持ち物でなく、保存されている技に「ガリョウテンセイ」があるかで
@@ -1967,7 +2005,7 @@
       var selectedPokemon = findPokemonById(pokemonSel.value);
       var selectedItem = d.items.find(function(it){ return it.id === itemSel.value; });
       var itemName = selectedItem ? selectedItem.name : null;
-      var baseForm = (selectedPokemon && d.getFormDefaultPokemon) ? d.getFormDefaultPokemon(selectedPokemon) : selectedPokemon;
+      var baseForm = selectedPokemon ? preMegaBaseForm(d, selectedPokemon, prevValue) : selectedPokemon;
       var megaForm;
       if(isRayquazaFormGroup(selectedPokemon)){
         // レックウザ系統は持ち物でなく、技にガリョウテンセイがあるかどうかでメガ扱いにするかを
@@ -1986,8 +2024,14 @@
         var preSpan = document.createElement('span'); preSpan.textContent = 'メガ前特性';
         abilitySel = document.createElement('select'); abilitySel.id = 'damekePokeEdit_ability';
         var allAbilities = d.abilities.filter(function(a){ return a.id !== 'なし'; });
-        var baseAbilities = (baseForm && Array.isArray(baseForm.abilities) && baseForm.abilities.length)
-          ? allAbilities.filter(function(a){ return baseForm.abilities.indexOf(a.id) >= 0; })
+        // メガシンカの姿そのものを選んでいるときは、そのメガシンカになりうる全部の姿の特性を選べる
+        // (メガゲッコウガ: げきりゅう・へんげんじざい・きずなへんげ。きずなへんげはゲッコウガ(サトシ)から)。
+        var preAbilityNames = (baseForm && Array.isArray(baseForm.abilities)) ? baseForm.abilities.slice() : [];
+        if(selectedPokemon && d.isMegaForm && d.isMegaForm(selectedPokemon) && d.getPreMegaForms){
+          d.getPreMegaForms(selectedPokemon).forEach(function(f){ (f.abilities || []).forEach(function(n){ if(preAbilityNames.indexOf(n) < 0) preAbilityNames.push(n); }); });
+        }
+        var baseAbilities = preAbilityNames.length
+          ? allAbilities.filter(function(a){ return preAbilityNames.indexOf(a.id) >= 0; })
           : allAbilities;
         fillSelectEl(abilitySel, baseAbilities.length ? baseAbilities : allAbilities, false);
         preLabel.appendChild(preSpan); preLabel.appendChild(abilitySel);
@@ -2721,7 +2765,7 @@
     var item = entry.itemId && entry.itemId!=='none' ? entry.itemId : 'なし';
 
     var Ddata = D();
-    var baseForm = (pokemon && Ddata.getFormDefaultPokemon) ? Ddata.getFormDefaultPokemon(pokemon) : pokemon;
+    var baseForm = pokemon ? preMegaBaseForm(Ddata, pokemon, entry.abilityId) : pokemon;
     var megaForm, megaToggleEnabled;
     if(isRayquazaFormGroup(pokemon)){
       megaForm = getFormGroupMegaForm(pokemon, Ddata);
