@@ -382,8 +382,27 @@ window.DAMEKE_GEM_ELIGIBLE = function(move, name){
     return EXCLUDED_SIGNATURE_Z_FIXED_DAMAGE_KIND[name] || null;
   }
 
+  // もらいび(チャンピオンズ M-D の調整): もらいびが発動して「ほのお威力アップ状態」になると、メガシンカして
+  // 特性がもらいびでなくなっても効果が残る。その状態になりうるメガシンカ(メガシンカ前の姿の特性に
+  // もらいびがあるもの。メガヒードラン・メガヘルガー・メガシャンデラ)かどうか。
+  var flashFireMegaSet = null;
+  function keepsFlashFireAsMega(p){
+    if(!p || !/^メガ/.test(p.formKey || '')) return false;
+    if(!flashFireMegaSet){
+      flashFireMegaSet = Object.create(null);
+      var all = (data() || {}).pokemons || [];
+      all.forEach(function(m){
+        if(!/^メガ/.test(m.formKey || '')) return;
+        var ok = all.some(function(q){ return q.speciesKey === m.speciesKey && !/^メガ/.test(q.formKey || '') && arr(q.abilities).indexOf('もらいび') >= 0; });
+        if(ok) flashFireMegaSet[m.id] = true;
+      });
+    }
+    return !!flashFireMegaSet[p.id];
+  }
+
   H.pokemonKeys = pokemonKeys;
   H.pokemonMatches = pokemonMatches;
+  H.keepsFlashFireAsMega = keepsFlashFireAsMega;
   H.itemTargetsPokemon = itemTargetsPokemon;
   H.isTelekinesisImmune = isTelekinesisImmune;
   H.findFormByAbility = findFormByAbility;
@@ -2741,6 +2760,9 @@ window.DAMEKE_GEM_ELIGIBLE = function(move, name){
     if (A('げきりゅう') && hp.Hcur * 3 <= hp.Hmax && type === 'みず') applyRate(state, 'げきりゅう', 6144, logs);
     if (A('むしのしらせ') && hp.Hcur * 3 <= hp.Hmax && type === 'むし') applyRate(state, 'むしのしらせ', 6144, logs);
     if (A('もらいび') && o.flashFireActivated && type === 'ほのお') applyRate(state, 'もらいび', 6144, logs);
+    // メガシンカ前にもらいびが発動していた場合(特性に関係なく効果が残る。チャンピオンズ M-D の調整)。
+    else if (o.flashFireActivated && type === 'ほのお' && window.DAMEKE_DATA_HELPERS.keepsFlashFireAsMega(input.attacker))
+      applyRate(state, 'もらいび(メガシンカ前に発動)', 6144, logs);
     if (A('サンパワー') && ['にほんばれ', 'おおひでり'].includes(o.attackerEffectiveWeather || o.weather))
       applyRate(state, 'サンパワー', 6144, logs);
     if ((A('プラス') || A('マイナス')) && o.plusMinusSupport && cat === '特殊') applyRate(state, aAb.name, 6144, logs);
@@ -3735,8 +3757,8 @@ function abilityImmunity(result, o, moveType) {
       if(n==='でんじは' && result.effectiveType==='でんき' && dTypes.indexOf('じめん')>=0) return fail('じめんタイプにはでんじはが無効');
       var cs=window.DAMEKE_CALC_SHARED.calcState(result);
       var dDyn=!!(cs && cs.defenderDynamax);
-      // みがわり: 音技・すりぬけ・防御側ダイマックス中は対象外(ダメージ計算のみがわりと同じ条件)。
-      if(meta.sub===1 && o.defenderSubstitute && !H.moveTagByName(n,'sound') && !(aOk && aAb.name==='すりぬけ') && !dDyn)
+      // みがわり: 音技・すりぬけ・すじがねいり・防御側ダイマックス中は対象外(ダメージ計算のみがわりと同じ条件)。
+      if(meta.sub===1 && o.defenderSubstitute && !H.moveTagByName(n,'sound') && !(aOk && (aAb.name==='すりぬけ' || aAb.name==='すじがねいり')) && !dDyn)
         return fail('みがわりにより無効');
       if(dDyn && ['アンコール','いちゃもん','スキルスワップ','なかまづくり'].indexOf(n)>=0) return fail('防御側ダイマックス中は'+n+'無効');
       // ほえる: ダイウォールでは防がれないが、ダイマックス中の相手には無効。
@@ -4982,7 +5004,7 @@ function abilityImmunity(result, o, moveType) {
     'いのちがけ': [{ 'k': 'selfKO' }],
     'いびき': [{ 'k': 'note', 't': 'target', 'c': 30, 'text': 'ひるみ' }],
     'いわくだき': [{ 'k': 'rank', 't': 'target', 'c': 50, 's': { 'B': -1 } }],
-    'いわなだれ': [{ 'k': 'note', 't': 'target', 'c': 30, 'text': 'ひるみ' }],
+    'いわなだれ': [{ 'k': 'note', 't': 'target', 'c': 20, 'text': 'ひるみ' }],
     'うずしお': [{ 'k': 'bind' }, { 'k': 'note', 't': 'target', 'c': 100, 'text': 'にげられない', 'dustOk': 1 }],
     'うたかたのアリア': [{ 'k': 'cure', 'st': 'やけど', 'sf': 1 }],
     'うちおとす': [{ 'k': 'smack' }],
@@ -5326,15 +5348,15 @@ function abilityImmunity(result, o, moveType) {
   // UI selection and the probability model intentionally diverge (per user's explicit request).
   var KIMAGURE_LASER_DOUBLE_RATE = 0.3;
 
-  // みがわり: not in effect if the move is sound-tagged, the attacker has すりぬけ, or the
-  // defender is Dynamax/Gigantamax -- regardless of the checkbox.
+  // みがわり: not in effect if the move is sound-tagged, the attacker has すりぬけ or すじがねいり
+  // (すじがねいり: チャンピオンズ M-D の調整), or the defender is Dynamax/Gigantamax -- regardless of the checkbox.
   function substituteHpOrNull(result,input,o){
     if(!o.defenderSubstitute) return null;
     var n = moveName(result,input);
     if(window.DAMEKE_DATA_HELPERS.moveTagByName(n,'sound')) return null;
     var aAbState = result.__coreState && result.__coreState.attackerAbilityState;
     var aAb = result.__coreState && result.__coreState.attackerAbility;
-    if(aAbState && aAbState.active && aAb && aAb.name==='すりぬけ') return null;
+    if(aAbState && aAbState.active && aAb && (aAb.name==='すりぬけ' || aAb.name==='すじがねいり')) return null;
     if(o.defenderSpecialState==='dynamax' || o.defenderSpecialState==='gmax') return null;
     var maxHp = result.defenderMaxHp;
     if(!maxHp) return null;

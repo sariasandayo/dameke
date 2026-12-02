@@ -2196,9 +2196,16 @@ window.__damekeFmtFaintPct = fmtFaintPct;
   function show(id, visible){ var l=labelOf(id); if(l) l.style.display=visible?'':'none'; }
   function detailVisible(id){ var d=q(id); if(!d) return; var visible=false; all('label',d).forEach(function(l){ if(l.style.display!=='none') visible=true; }); d.style.display=visible?'':'none'; if(visible) d.open=true; }
   function selectedMove(){ var D=window.DAMEKE_DATA || {}; return (D.moves||[]).find(function(m){ return m.id===valueOf('moveSelect'); }) || {}; }
+  // メガシンカ前にもらいびが発動していれば、メガシンカ後(特性がもらいびでない)も効果が残る(チャンピオンズ M-D)。
+  function flashFireMegaSelected(){
+    var D=window.DAMEKE_DATA || {}, H=window.DAMEKE_DATA_HELPERS;
+    if(!H || !H.keepsFlashFireAsMega) return false;
+    var p=(D.pokemons||[]).find(function(x){ return x.id===valueOf('attackerSelect'); });
+    return H.keepsFlashFireAsMega(p);
+  }
   function updateConditional(){
     var m=selectedMove(), move=optionText('moveSelect'), kind=m.powerKind||'', ab=optionText('attackerAbilitySelect'), dab=optionText('defenderAbilitySelect'), item=optionText('attackerItemSelect'), tera=valueOf('attackerTeraType'), tera2=valueOf('move2AttackerTeraType');
-    show('flashFireActivated', ab==='もらいび'); show('stakeoutSwitchIn', ab==='はりこみ'); show('supremeOverlordFaintedAllies', ab==='そうだいしょう');
+    show('flashFireActivated', ab==='もらいび' || flashFireMegaSelected()); show('stakeoutSwitchIn', ab==='はりこみ'); show('supremeOverlordFaintedAllies', ab==='そうだいしょう');
     show('attackerSlowStart', ab==='スロースタート'); show('attackerUnburden', ab==='かるわざ'); show('attackerParadoxBoostStat', ab==='こだいかっせい'||ab==='クォークチャージ'); show('analyzeMovedLast', ab==='アナライズ');
     show('defenderSlowStart', dab==='スロースタート'); show('defenderUnburden', dab==='かるわざ'); show('defenderParadoxBoostStat', dab==='こだいかっせい'||dab==='クォークチャージ');
     // ステラ技回数はテラスタル自体は技①・技②で別フィールドだが、この項目自体は共有のまま
