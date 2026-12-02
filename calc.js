@@ -2492,8 +2492,9 @@ window.DAMEKE_GEM_ELIGIBLE = function(move, name){
     if (A('がんじょうあご') && window.DAMEKE_DATA_HELPERS.moveTagForEffective(input.move, name, 'bite'))
       applyRate(state, 'がんじょうあご', 6144, logs);
     if (A('テクニシャン') && basePower <= 60) applyRate(state, 'テクニシャン', 6144, logs);
+    // どくぼうそう: チャンピオンズでは2倍(8192)。ねつぼうそうは1.5倍のまま(2026-12-02 ユーザー指示)。
     if (A('どくぼうそう') && cat === '物理' && o.attackerStatus === 'どく')
-      applyRate(state, 'どくぼうそう', 6144, logs);
+      applyRate(state, 'どくぼうそう', 8192, logs);
     if (A('ねつぼうそう') && cat === '特殊' && o.attackerStatus === 'やけど')
       applyRate(state, 'ねつぼうそう', 6144, logs);
     var steelCount = num(o.steelSpiritCount, 0) || 0;
