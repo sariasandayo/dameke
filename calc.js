@@ -2052,11 +2052,9 @@ window.DAMEKE_GEM_ELIGIBLE = function(move, name){
     } else if (move.powerKind === 'TripleKick') {
       for (var j = 1; j <= 3; j++) plan.push({ hitIndex: j, basePower: 10 * j, note: 'トリプルキック ' + j + '回目' });
     } else if (move.powerKind === 'WaterShuriken') {
-      // へんしん(技①)でゲッコウガ(サトシ)になった場合は、みずしゅりけんは変化しない。
-      var ashGreninja = !(o && o.__attackerTransform) && window.DAMEKE_DATA_HELPERS.pokemonMatches(attacker, ['ゲッコウガ(サトシ)', 'greninja_ash']);
-      var count = ashGreninja ? 3 : 5;
-      var power = ashGreninja ? 20 : 15;
-      for (var k = 1; k <= count; k++) plan.push({ hitIndex: k, basePower: power, note: 'みずしゅりけん' });
+      // チャンピオンズのゲッコウガ(サトシ)(特性きずなへんげ)は変身しない(第9世代の仕様)ため、
+      // みずしゅりけんは他のポケモンと同じ(威力15・2〜5回)。旧: サトシゲッコウガとして威力20・3回(2026-12-02 変更)。
+      for (var k = 1; k <= 5; k++) plan.push({ hitIndex: k, basePower: 15, note: 'みずしゅりけん' });
     } else if (move.powerKind === 'BeatUp') {
       var party = partyForBeatUp(attacker, o);
       for (var h = 0; h < party.length; h++) {
@@ -5491,7 +5489,6 @@ function abilityImmunity(result, o, moveType) {
     }
     if(n==='トリプルキック'||n==='トリプルアクセル') return {type:'perHitAcc', max:3};
     if(n==='ネズミざん') return {type:'perHitAcc', max:10};
-    if(n==='みずしゅりけん' && !o.__attackerTransform && window.DAMEKE_DATA_HELPERS.pokemonMatches(input.attacker,['ゲッコウガ(サトシ)','greninja_ash'])) return {type:'fixed', count:3};
     var aAb = result.__coreState && result.__coreState.attackerAbility;
     var aAbState = result.__coreState && result.__coreState.attackerAbilityState;
     var parentalActive = aAbState && aAbState.active && aAb && aAb.name==='おやこあい' && !getHitSpec(effMove);
