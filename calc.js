@@ -3212,6 +3212,7 @@ function abilityImmunity(result, o, moveType) {
     'そうしょく': 'くさ',
     'ちくでん': 'でんき',
     'ちょすい': 'みず',
+    'かんそうはだ': 'みず',
     'でんきエンジン': 'でんき',
     'どしょく': 'じめん',
     'ひらいしん': 'でんき',
@@ -8762,7 +8763,7 @@ function abilityImmunity(result, o, moveType) {
   var TYPE_IMMUNITY_ABILITIES = {
     'こんがりボディ':'ほのお', 'そうしょく':'くさ', 'ちくでん':'でんき', 'ちょすい':'みず',
     'でんきエンジン':'でんき', 'どしょく':'じめん', 'ひらいしん':'でんき', 'もらいび':'ほのお', 'よびみず':'みず',
-    'おわりのだいち':'みず', 'はじまりのうみ':'ほのお'
+    'おわりのだいち':'みず', 'はじまりのうみ':'ほのお', 'かんそうはだ':'みず'
   };
   // Not full immunity -- halves damage from specific types on top of whatever the type chart
   // already gives (stacks with any existing resistance), same as the real games. Requested
