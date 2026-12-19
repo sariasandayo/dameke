@@ -3017,13 +3017,23 @@ window.DAMEKE_GEM_ELIGIBLE = function(move, name){
     if(window.DAMEKE_DATA_HELPERS.moveTagByName(name,'expandingForce')&&o.field==='サイコフィールド'&&isGrounded(result,'A'))return '相手全体';
     return target;
   }
+  // Zワザ・専用Z・ダイマックス技・キョダイマックス技は、元の技の範囲によらず単体攻撃になる(20261219a)。
+  function enhancedSingleTarget(result) {
+    var e = result && result.effectiveMove;
+    return !!(e && (e.isZMove || e.isSignatureZ || e.isMaxMove));
+  }
+  // 範囲補正: ダブルで、範囲が「相手全体」「自分以外」の技は×0.75(3072)。ただし Zワザ・ダイマックス技は
+  // 単体攻撃なので掛けない。技固有条件「1体だけに当たる」(o.singleTarget)のときも掛けない(20261219a)。
   function rangeInfo(result, input, o) {
     var target = moveTarget(result, input, o);
+    var enhanced = enhancedSingleTarget(result);
+    if (enhanced && (target === '相手全体' || target === '自分以外')) target = '1体選択';
     var spread = target === '相手全体' || target === '自分以外';
-    var rate = o.attackerDoubleDamage && spread ? 3072 : 4096;
+    var single = !!(o.attackerDoubleDamage && spread && o.singleTarget);
+    var rate = o.attackerDoubleDamage && spread && !single ? 3072 : 4096;
     return {
       rate: rate,
-      target: target,
+      target: single ? target + '(1体のみ)' : target,
       spread: spread,
       reason: rate === 3072 ? 'ダブルダメージ+範囲' + target : 'なし'
     };

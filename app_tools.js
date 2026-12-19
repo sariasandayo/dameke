@@ -444,9 +444,18 @@
   // "load into the visible calculator" path (which adds the sync afterward) and for the
   // "temporarily swap in historical values just to compute a card preview" path (which restores
   // the live state again right after, without ever letting the UI-facing sync run for it).
+  // 後から追加した欄とその初期値(20261219a: ダブルの全体攻撃「1体だけに当たる」)。
+  var FIELDS_ADDED_LATER = { singleTarget: false, move2SingleTarget: false };
+  function writeField(el, v){ if(el.type === 'checkbox' || el.type === 'radio') el.checked = v; else el.value = v; }
   function writeStateToDom(state){
     var panel = q('panel-calculator');
     if(!panel || !state) return;
+    // 後から追加した欄: その欄がない(古い)履歴では初期値にする(画面に残っている値を引き継がない)。
+    Object.keys(FIELDS_ADDED_LATER).forEach(function(id){
+      if(Object.prototype.hasOwnProperty.call(state, id)) return;
+      var el = q(id);
+      if(el && panel.contains(el)) writeField(el, FIELDS_ADDED_LATER[id]);
+    });
     Object.keys(state).forEach(function(id){
       var el = q(id);
       if(!el || !panel.contains(el)) return;
