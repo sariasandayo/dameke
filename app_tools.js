@@ -2838,16 +2838,7 @@
         sub.appendChild(badge);
       });
       titleWrap.appendChild(sub);
-      // 性別は独立した行として表示する(タイプバッジと同じ行に混在させない)。
-      if(entry.gender){
-        var genderRow = document.createElement('div');
-        genderRow.className = 'dameke-pokemon-card-sub';
-        var genderSpan = document.createElement('span');
-        genderSpan.textContent = genderDisplayText(entry.gender);
-        genderRow.appendChild(genderSpan);
-        titleWrap.appendChild(genderRow);
-      }
-      // テラスタイプも性別の下、独立した行として表示する(メガ状態に関わらず変化しないが、
+      // テラスタイプはタイプの下、独立した行として表示する(メガ状態に関わらず変化しないが、
       // 表示順を保つためここで毎回一緒に再構築する)。
       var teraRow = document.createElement('div');
       teraRow.className = 'dameke-party-tera-row';
@@ -2859,6 +2850,11 @@
       teraBadge.textContent = teraValue;
       teraRow.appendChild(teraBadge);
       titleWrap.appendChild(teraRow);
+      // 性別は最後の行。指定がないときも空の行を置き、隣のカードと高さをそろえる(20261222i)。
+      var genderRow = document.createElement('div');
+      genderRow.className = 'dameke-pokemon-card-sub';
+      genderRow.textContent = entry.gender ? genderDisplayText(entry.gender) : '\u00A0';
+      titleWrap.appendChild(genderRow);
       head.appendChild(titleWrap);
       variableHost.appendChild(head);
 

@@ -1550,7 +1550,7 @@ button.dameke-adjust-save-btn:disabled{background:var(--dameke-surface-alt2);bor
 /* ファイル選択用の入力欄は画面に出さない(ボタンから開く) */
 .dameke-transfer-file-input{position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;}
 /* エクスポートするものを選ぶあいだ、一覧の上に出す案内枠。一覧が長くても操作できるよう上端に留める。 */
-.dameke-transfer-banner{position:sticky;top:8px;z-index:20;margin-bottom:0;}
+.dameke-transfer-banner{position:sticky;top:calc(8px + var(--dameke-top-edge,0px));z-index:20;margin-bottom:0;}
 .dameke-transfer-banner-actions{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto;}
 .dameke-transfer-banner-actions button{padding:6px 12px;font-size:.78rem;white-space:nowrap;}
 .dameke-transfer-banner-export{background:#059669;border-color:#059669;color:#fff;}
@@ -2196,9 +2196,9 @@ button:is(.dameke-dock-close,.dameke-dock-zero,.dameke-dock-tab,.dameke-menu-btn
    考え方: 入れ子の枠をやめて幅を使う / 項目名は欄の左に置いて縦に短くする / 一度に見せるのは1つの欄だけにする。 */
 @media(max-width:47.5em){
   /* ヘッダーは1行 */
-  .app-header{display:flex;align-items:baseline;gap:8px;padding:0 136px 0 42px;height:3.5rem;line-height:3.5rem;white-space:nowrap;overflow:visible;}
-  .app-header h1{font-size:1rem;margin:0;}
-  .app-header p{font-size:.62rem;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+  .app-header{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:1px;padding:0 136px 0 42px;height:3.5rem;white-space:nowrap;overflow:visible;}
+  .app-header h1{font-size:1rem;line-height:1.25;margin:0;}
+  .app-header p{font-size:.66rem;line-height:1.25;}
   .dameke-menu-btn{top:calc(4px + .25rem);right:6px;}
   .dameke-menu-btn span{width:22px;}
   .dameke-theme-switch-wrap{top:0;right:54px;height:3.5rem;gap:3px;line-height:1;}
@@ -2214,8 +2214,8 @@ button:is(.dameke-dock-close,.dameke-dock-zero,.dameke-dock-tab,.dameke-menu-btn
 
   /* ---- 計算画面 ---- */
   .layout.layout-calc{padding-top:0;padding-bottom:calc(var(--v082h-fixed-panel-h,120px) + 20px);}
-  html:has(#panel-calculator:not([hidden])){scroll-padding:3.2rem 0 calc(var(--v082h-fixed-panel-h,0px) + var(--dameke-dock-h,0px) + 8px);}
-  .dameke-calc-tabs{display:grid;grid-template-columns:3fr 3fr 2fr 2fr;gap:0;position:sticky;top:0;z-index:40;margin:0 -8px;background:var(--dameke-surface);border-bottom:1px solid var(--dameke-border-strong);}
+  html:has(#panel-calculator:not([hidden])){scroll-padding:calc(3.2rem + var(--dameke-top-edge,0px)) 0 calc(var(--v082h-fixed-panel-h,0px) + var(--dameke-dock-h,0px) + 8px);}
+  .dameke-calc-tabs{display:grid;grid-template-columns:3fr 3fr 2fr 2fr;gap:0;position:sticky;top:var(--dameke-top-edge,0px);z-index:40;margin:0 -8px;background:var(--dameke-surface);border-bottom:1px solid var(--dameke-border-strong);}
   .dameke-calc-tabs button{position:relative;height:2.75rem;padding:0 4px;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:var(--dameke-text-muted);font-size:.9rem;font-weight:700;white-space:nowrap;}
   .dameke-calc-tabs button:hover:not(:disabled){filter:none;}
   .dameke-calc-tabs button.active{color:var(--dameke-text-heading);border-bottom-color:var(--dameke-text-heading);}
@@ -2460,7 +2460,6 @@ button:is(.dameke-dock-close,.dameke-dock-zero,.dameke-dock-tab,.dameke-menu-btn
 }
 /* とても狭い画面・大きい文字サイズ: 1行に並べきれないものだけ折り返す */
 @media(max-width:23.4em){
-  .app-header p{display:none;}
   .v082h-toolbar{gap:5px;}
   .v082h-toolbar .dameke-toolbar-btn-swap{padding:0 9px;font-size:.74rem;}
   .v082h-toolbar .dameke-btn-group-label{display:none;}
@@ -2484,13 +2483,20 @@ button:is(.dameke-dock-close,.dameke-dock-zero,.dameke-dock-tab,.dameke-menu-btn
 }
 @media(max-width:18em){
   .app-header{padding-right:104px;}
-  .app-header h1{font-size:.8rem;}
+  .app-header h1{font-size:.64rem;}
+  .app-header p{font-size:.52rem;}
   .input-card > .dameke-panel-title-row{position:static;height:auto;order:-1;}
   .v082h-toolbar{height:auto;flex-wrap:wrap;}
   .dameke-dock-rows-rank{grid-template-columns:minmax(0,1fr);}
   .dameke-minigame-tab-host{grid-template-columns:minmax(0,1fr);}
 }
 
+/* パーティのカードの上部: 名前・タイプ・テラス・性別の4行を、中身によらず同じ高さにする(左右のカードがずれないように)。
+   入りきらない行は折り返さず、行ごと文字を縮める(common.js の LINES。中のバッジは em 指定なので一緒に縮む)。(20261222i) */
+.dameke-party-member-head :is(.dameke-pokemon-card-sub,.dameke-party-tera-row){display:block;margin-top:1px;padding:0;font-size:.62rem;line-height:1.4;height:.88rem;white-space:nowrap;overflow:hidden;}
+.dameke-party-member-head .dameke-party-type-badge{font-size:.94em;line-height:inherit;padding:0 .45em;margin-right:.25em;vertical-align:top;}
+.dameke-party-member-head .dameke-party-tera-row b{margin-right:.2em;}
+@media(max-width:23.4em){ .dameke-party-member-head :is(.dameke-pokemon-card-thumb,.dameke-pokemon-card-thumb-missing){width:40px;height:40px;} }
 /* パーティ管理(2列のカード): 技名の文字をできるだけ縮めずに済むよう、余白を詰めて幅を技名に回す(20261222h) */
 @media(max-width:47.5em){
   .dameke-party-card{padding-left:5px;padding-right:5px;}
@@ -2499,7 +2505,11 @@ button:is(.dameke-dock-close,.dameke-dock-zero,.dameke-dock-tab,.dameke-menu-btn
   .dameke-party-member-card .dameke-party-move-grid{gap:3px;}
   .dameke-party-member-card .dameke-party-move-cell{border:0;padding:2px;}
 }
-@media(max-width:21em){ .dameke-party-member-card .dameke-party-move-grid{grid-template-columns:minmax(0,1fr);} }
+@media(max-width:21em){
+  .dameke-party-member-card .dameke-party-move-grid{grid-template-columns:minmax(0,1fr);}
+  .dameke-party-member-card .dameke-pokemon-combined-stat-table{font-size:.5rem !important;column-gap:1px !important;}
+}
+@media(min-width:18.01em) and (max-width:21em){ .app-header h1{font-size:.9rem;} }
 
 /* ==================== ホーム画面から開いたとき(20261222h) ====================
    画面の角が丸い縦長のスマホでは、いちばん下の行が角とホームバーに掛かって読めないので、下に余白を足す
@@ -2509,10 +2519,13 @@ button:is(.dameke-dock-close,.dameke-dock-zero,.dameke-dock-tab,.dameke-menu-btn
   #v082hResultPanel .dameke-result-side-toggle{padding-left:8px;}
 }
 /* iOS 26 以降は、ホーム画面から開いたページの上端にぼかしを重ねる。上端に固定された不透明な要素があると、
-   ぼかしの代わりにその背景色で塗られるので、見えない帯を1本置く(background-clip:text で帯自体は描かれない。
-   高さは10pxより大きいこと、幅は画面いっぱい、最前面であることが条件)。色はページの地と同じ。 */
+   ぼかしの代わりにその背景色で塗られる。疑似要素(body::before)の見えない帯では消えなかったので、
+   実際の要素(index.html の .dameke-top-edge)をページの地の色で塗って置く。条件: fixed、幅いっぱい、高さ10px超、最前面。 */
+.dameke-top-edge{display:none;}
 @supports (-webkit-touch-callout:none){
   @media (display-mode:standalone){
-    body::before{content:"";position:fixed;top:0;left:0;right:0;height:12px;z-index:2147483647;pointer-events:none;background-color:var(--dameke-page-bg);-webkit-background-clip:text;background-clip:text;}
+    :root{--dameke-top-edge:12px;}
+    .dameke-top-edge{display:block;position:fixed;top:0;left:0;right:0;height:var(--dameke-top-edge);z-index:2147483647;background-color:var(--dameke-page-bg);}
+    body{padding-top:var(--dameke-top-edge);}
   }
 }
