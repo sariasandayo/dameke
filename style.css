@@ -656,7 +656,6 @@ select.dameke-type-select option{background-color:var(--dameke-surface);color:va
 .dameke-history-card-sub{font-size:.8rem;color:var(--dameke-text-muted);}
 .dameke-history-card-actions{display:flex;gap:6px;flex:0 0 auto;}
 .dameke-history-card-actions button{border:1px solid var(--dameke-border-strong);background:var(--dameke-surface);border-radius:3px;padding:6px 10px;font-size:.8rem;cursor:pointer;}
-.dameke-history-card-actions button.dameke-history-load{background:var(--dameke-active-bg);color:var(--dameke-active-text);border-color:var(--dameke-active-bg);}
 .dameke-history-empty{color:var(--dameke-text-faint);font-size:.88rem;}
 .dameke-history-preview{
   --dameke-weather-tint:var(--dameke-surface);
@@ -739,7 +738,6 @@ select.dameke-type-select option{background-color:var(--dameke-surface);color:va
 .dameke-pokemon-card-notes{font-size:.76rem;color:var(--dameke-text-faint);margin-top:2px;font-style:italic;}
 .dameke-pokemon-card-actions{display:flex;flex-direction:column;gap:6px;flex:0 0 auto;}
 .dameke-pokemon-card-actions button{border:1px solid var(--dameke-border-strong);background:var(--dameke-surface);border-radius:3px;padding:6px 10px;font-size:.8rem;cursor:pointer;box-sizing:border-box;height:30px;}
-.dameke-pokemon-card-actions button.dameke-pokemon-edit{background:var(--dameke-active-bg);color:var(--dameke-active-text);border-color:var(--dameke-active-bg);}
 .dameke-pokemon-empty{color:var(--dameke-text-faint);font-size:.88rem;margin-top:8px;}
 
 .dameke-pokemon-edit-host[hidden]{display:none;}
@@ -862,18 +860,16 @@ select.dameke-type-select option{background-color:var(--dameke-surface);color:va
    character stands in for it) instead of three separate labeled rows. This, together with the
    2x2 move grid below, is what makes a compact 2-column x 3-row party layout possible. */
 .dameke-party-chip-row{display:flex;flex-direction:column;gap:2px;margin:3px 0;}
-.dameke-party-chip{display:block;border:1px solid var(--dameke-border);border-radius:3px;padding:1px 4px;font-size:.6rem;color:var(--dameke-text-secondary);background:var(--dameke-surface-alt);overflow-wrap:break-word;}
+.dameke-party-chip{display:block;line-height:1.5;border:1px solid var(--dameke-border);border-radius:3px;padding:1px 4px;font-size:.6rem;color:var(--dameke-text-secondary);background:var(--dameke-surface-alt);white-space:nowrap;overflow:hidden;min-width:0;}
 .dameke-party-tera-row{display:flex;align-items:center;gap:4px;padding:1px 0;font-size:.6rem;color:var(--dameke-text-secondary);}
 .dameke-party-tera-row b{color:var(--dameke-text-faint);font-weight:700;}
 .dameke-party-chip b{color:var(--dameke-text-faint);font-weight:700;}
 .dameke-party-type-badge{display:inline-block;border-radius:4px;padding:0 5px;font-size:.58rem;font-weight:700;margin-right:3px;}
 .dameke-party-member-card .dameke-party-type-badge{padding:0 4px;margin-right:2px;}
 
-/* Moves as a 2x2 grid rather than a single wrapped line -- each cell can still wrap to two
-   lines on its own for an unusually long move name, without pushing the whole card to a taller
-   4-row layout the way stacking every move on its own line would. */
-.dameke-party-move-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 4px;margin:3px 0;}
-.dameke-party-move-cell{font-size:.62rem;line-height:1.25;border:1px solid var(--dameke-surface-subtle);border-radius:4px;padding:1px 3px;overflow-wrap:break-word;}
+/* 技は2列×2行。長い技名は折り返さず、文字を縮めて1行に収める(common.js の LINES)。 */
+.dameke-party-move-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 4px;margin:3px 0;}
+.dameke-party-move-cell{font-size:.62rem;line-height:1.25;border:1px solid var(--dameke-surface-subtle);border-radius:4px;padding:1px 3px;white-space:nowrap;overflow:hidden;min-width:0;}
 /* ポケモン管理画面(一覧を縦一列で表示する、より余裕のあるコンテキスト)では、特性・持ち物・
    テラスタイプ・技のフォントを、統合表の「種族値」等ラベルと同じ.76remまで拡大する。パーティ
    管理側(.dameke-party-member-card、複数カードを詰めて並べる必要がある)は元のサイズのまま。 */
@@ -2094,7 +2090,7 @@ button.dameke-tcb-card-wait:hover{border-color:var(--dameke-border);}
 .dameke-dock[hidden]{display:none;}
 .dameke-dock-attacker{--dameke-num-accent:#d0382b;}
 .dameke-dock-defender{--dameke-num-accent:#2f62ad;}
-.dameke-dock-fixed{position:fixed;z-index:60;left:0;right:0;bottom:0;width:100%;max-width:34rem;margin:0 auto;border-width:4px 0 0;border-radius:0;padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));box-shadow:0 -6px 18px rgba(0,0,0,.28);max-height:70vh;overflow-y:auto;overscroll-behavior:contain;animation:dameke-dock-in .16s ease-out;}
+.dameke-dock-fixed{position:fixed;z-index:60;left:0;right:0;bottom:0;width:100%;max-width:34rem;margin:0 auto;border-width:4px 0 0;border-radius:0;padding-bottom:calc(10px + max(env(safe-area-inset-bottom,0px),var(--dameke-safe-bottom,0px)));box-shadow:0 -6px 18px rgba(0,0,0,.28);max-height:70vh;overflow-y:auto;overscroll-behavior:contain;animation:dameke-dock-in .16s ease-out;}
 .dameke-dock-over-result{bottom:var(--v082h-fixed-panel-h,0px);padding-bottom:10px;}
 @keyframes dameke-dock-in{from{transform:translateY(24px);opacity:0;}}
 @media (prefers-reduced-motion: reduce){ .dameke-dock-fixed{animation:none;} }
@@ -2200,13 +2196,13 @@ button:is(.dameke-dock-close,.dameke-dock-zero,.dameke-dock-tab,.dameke-menu-btn
    考え方: 入れ子の枠をやめて幅を使う / 項目名は欄の左に置いて縦に短くする / 一度に見せるのは1つの欄だけにする。 */
 @media(max-width:47.5em){
   /* ヘッダーは1行 */
-  .app-header{display:flex;align-items:baseline;gap:8px;padding:0 136px 0 42px;height:3rem;line-height:3rem;white-space:nowrap;overflow:visible;}
+  .app-header{display:flex;align-items:baseline;gap:8px;padding:0 136px 0 42px;height:3.5rem;line-height:3.5rem;white-space:nowrap;overflow:visible;}
   .app-header h1{font-size:1rem;margin:0;}
   .app-header p{font-size:.62rem;min-width:0;overflow:hidden;text-overflow:ellipsis;}
-  .dameke-menu-btn{top:4px;right:6px;}
+  .dameke-menu-btn{top:calc(4px + .25rem);right:6px;}
   .dameke-menu-btn span{width:22px;}
-  .dameke-theme-switch-wrap{top:0;right:54px;height:3rem;gap:3px;line-height:1;}
-  .dameke-menu-nav{top:3rem;right:6px;line-height:normal;}
+  .dameke-theme-switch-wrap{top:0;right:54px;height:3.5rem;gap:3px;line-height:1;}
+  .dameke-menu-nav{top:3.5rem;right:6px;line-height:normal;}
   .layout{padding:8px;gap:8px;}
   .layout > *{min-width:0;}
   .card{padding:10px;border-radius:4px;}
@@ -2339,7 +2335,7 @@ button:is(.dameke-dock-close,.dameke-dock-zero,.dameke-dock-tab,.dameke-menu-btn
   .operation-buttons button{padding:6px 10px;font-size:.78rem;}
 
   /* ---- 下の結果の固定枠 ---- */
-  #v082hResultPanel{padding:4px 10px 2px;}
+  #v082hResultPanel{padding:4px 10px calc(2px + var(--dameke-safe-bottom,0px));}
   #v082hResultPanel .v082h-result-header-row{gap:8px;justify-content:space-between;}
   #v082hResultPanel .v082h-result-text-col{flex:1 1 0;max-width:none;}
   #v082hResultPanel .v082h-result-text-col > *{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3;margin-bottom:0;}
@@ -2493,4 +2489,30 @@ button:is(.dameke-dock-close,.dameke-dock-zero,.dameke-dock-tab,.dameke-menu-btn
   .v082h-toolbar{height:auto;flex-wrap:wrap;}
   .dameke-dock-rows-rank{grid-template-columns:minmax(0,1fr);}
   .dameke-minigame-tab-host{grid-template-columns:minmax(0,1fr);}
+}
+
+/* パーティ管理(2列のカード): 技名の文字をできるだけ縮めずに済むよう、余白を詰めて幅を技名に回す(20261222h) */
+@media(max-width:47.5em){
+  .dameke-party-card{padding-left:5px;padding-right:5px;}
+  .dameke-party-member-grid{gap:4px;}
+  .dameke-party-member-card{padding:6px 4px;}
+  .dameke-party-member-card .dameke-party-move-grid{gap:3px;}
+  .dameke-party-member-card .dameke-party-move-cell{border:0;padding:2px;}
+}
+@media(max-width:21em){ .dameke-party-member-card .dameke-party-move-grid{grid-template-columns:minmax(0,1fr);} }
+
+/* ==================== ホーム画面から開いたとき(20261222h) ====================
+   画面の角が丸い縦長のスマホでは、いちばん下の行が角とホームバーに掛かって読めないので、下に余白を足す
+   (ブラウザで開いたときは下にツールバーがあるので足さない。角が四角い機種は縦横比で外れる)。 */
+@media (display-mode:standalone) and (max-device-aspect-ratio:1/2){
+  :root{--dameke-safe-bottom:24px;}
+  #v082hResultPanel .dameke-result-side-toggle{padding-left:8px;}
+}
+/* iOS 26 以降は、ホーム画面から開いたページの上端にぼかしを重ねる。上端に固定された不透明な要素があると、
+   ぼかしの代わりにその背景色で塗られるので、見えない帯を1本置く(background-clip:text で帯自体は描かれない。
+   高さは10pxより大きいこと、幅は画面いっぱい、最前面であることが条件)。色はページの地と同じ。 */
+@supports (-webkit-touch-callout:none){
+  @media (display-mode:standalone){
+    body::before{content:"";position:fixed;top:0;left:0;right:0;height:12px;z-index:2147483647;pointer-events:none;background-color:var(--dameke-page-bg);-webkit-background-clip:text;background-clip:text;}
+  }
 }

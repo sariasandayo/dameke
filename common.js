@@ -574,7 +574,7 @@
     if(!el) return;
     el.style.fontSize = ''; el.style.lineHeight = '';
     // 幅は小数まで測る(整数の scrollWidth では、1px未満のはみ出しを見落として「…」になる)。
-    var cs = getComputedStyle(el), w = el.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), r = document.createRange(); r.selectNodeContents(el);
+    var cs = getComputedStyle(el), w = el.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth), r = document.createRange(); r.selectNodeContents(el);
     var s = r.getBoundingClientRect().width;
     if(!w || s <= w - 0.5) return;
     el.style.lineHeight = getComputedStyle(el).lineHeight;   // 文字を縮めても行の高さは変えない
@@ -585,7 +585,7 @@
   // 枠の幅は CSS で固定し、入っている値が長いときだけ文字を縮める(折り返し・途中で切れるのを防ぐ)。
   // 値はプログラムからも書き換わる(呼び出し・攻防交代)ので、値と幅が前と違うときだけ測り直す。
   var FIELDS = '.v082h-search-input,.dameke-tool-panel select';
-  var LINES = '.dameke-history-title,.dameke-history-move-line,.dameke-history-infoline,.dameke-history-infoline2,.v082h-ability-chip,.v091-form-chip,.v082h-result-value,.v082h-result-key,.dameke-history-focus-row > *';
+  var LINES = '.dameke-history-title,.dameke-history-move-line,.dameke-history-infoline,.dameke-history-infoline2,.v082h-ability-chip,.v091-form-chip,.v082h-result-value,.v082h-result-key,.dameke-history-focus-row > *,.dameke-party-move-cell,.dameke-party-chip';
   var pen = null;
   function textWidth(text, cs){
     if(!pen) pen = document.createElement('canvas').getContext('2d');
