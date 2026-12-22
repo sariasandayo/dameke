@@ -1518,26 +1518,50 @@ window.__damekeFmtFaintPct = fmtFaintPct;
 
   // 狭い画面では、計算画面を 攻撃側 / 防御側 / 場 / 結果 の4つに分けて1つずつ見せる(#damekeCalcTabs)。
   // 広い画面ではタブを出さず、すべて並べる(どのタブでも見え方は同じ)。
-  var CALC_TABS = ['attacker','defender','field','result'], tabScroll = {}, calcTab = null;
+  var CALC_TABS = ['attacker','defender','field','result'], tabScroll = {}, calcTab = null, lastSide = 'attacker', sideLanded = null;
+  // 攻撃側⇔防御側で高さを合わせる基準の欄。能力の表が見えていればそれ、なければ見えている中でいちばん上の欄。
+  var SIDE_MARKS = ['damekeStatGrid_*','*Type1','v082hAbilityPanel_*','v082hEvPreset_*','*CurrentHp','damekeLvGrid_*'];
+  function sideMark(side, other, limit){
+    var panel = q('v082hResultPanel'), floor = panel ? panel.getBoundingClientRect().top : window.innerHeight, best = null;
+    SIDE_MARKS.forEach(function(name, n){
+      var e = q(name.replace('*', side)), m = q(name.replace('*', other)); if(!e || !m) return;
+      var r = e.getBoundingClientRect(); if(!r.height || r.top < limit || r.top + Math.min(r.height, 60) > floor) return;
+      if(!best || (best.n !== 0 && r.top < best.top)) best = { n:n, id:m.id, top:r.top };
+    });
+    return best;
+  }
   function setActiveSide(tab, fromUser){
     if(CALC_TABS.indexOf(tab) < 0) return;
     var bar = q('damekeCalcTabs'), before = calcTab;
-    if(before) tabScroll[before] = window.scrollY;
+    // 位置は切り替える前に読む(Safari は欄を隠した瞬間に位置を0へ戻すので、後から読むと必ず先頭になる)。
+    var from = window.scrollY, toSide = tab === 'attacker' || tab === 'defender', fromSide = before === 'attacker' || before === 'defender', mark = null;
+    if(before) tabScroll[before] = from;
+    if(fromUser && fromSide && toSide && before !== tab && bar) mark = sideMark(before, tab, bar.getBoundingClientRect().bottom - 4);
     calcTab = tab;
     CALC_TABS.forEach(function(t){ document.body.classList.toggle('v082h-tab-'+t, t === tab); });
     all('#damekeCalcTabs button').forEach(function(b){ var on = b.dataset.side === tab; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     if(tab === 'field' && window.__damekeFieldFoldDetails) window.__damekeFieldFoldDetails.open = true;
     if(!fromUser) return;
-    var N = window.DAMEKE_NUM, cur = N && N.current(), isSide = tab === 'attacker' || tab === 'defender';
+    var N = window.DAMEKE_NUM, cur = N && N.current(), isSide = toSide;
     // 能力の入力パネルを開いたまま攻撃側/防御側を切り替えたら、切り替えた側の入力に変える。
     if(cur && isSide && String(cur.id).indexOf('calc-') === 0 && cur.id !== 'calc-'+tab) openStatDock(tab, cur.page, cur.focus);
     else if(cur && !isSide) N.close();
     if(!bar || !bar.offsetHeight) return;
-    // 攻撃側と防御側は同じ並びなので、見ていた高さのまま入れ替える。ほかは前に見ていた位置へ戻す。
-    var top = bar.parentNode.getBoundingClientRect().top + window.scrollY;
-    var y = (isSide && (before === 'attacker' || before === 'defender')) ? window.scrollY : (tabScroll[tab] || 0);
-    if(window.scrollY <= top && y <= top) return;
-    window.scrollTo(0, Math.max(y, Math.min(window.scrollY, top)));
+    // 攻撃側⇔防御側: 見ていた欄が同じ高さに来るようにする。切り替えてから動かしていなければ、戻ったときは元の位置そのもの。
+    // 場: 前に見ていた位置。結果: 計算のたびに中身が変わるので、いつも先頭から。
+    var top = bar.parentNode.getBoundingClientRect().top + window.scrollY, y;
+    if(tab === before) y = from;
+    else if(toSide && fromSide){
+      y = from;
+      if(sideLanded !== null && Math.abs(from - sideLanded) <= 1 && tabScroll[tab] != null) y = tabScroll[tab];
+      else if(mark && from > top){ var m = q(mark.id); if(m && m.getClientRects().length) y = Math.max(top, m.getBoundingClientRect().top + window.scrollY - mark.top); }
+    }
+    else if(toSide) y = tabScroll[lastSide] || 0;
+    else y = tab === 'result' ? 0 : (tabScroll[tab] || 0);
+    if(!(toSide && fromSide) && tab !== before) y = Math.max(y, Math.min(from, top));
+    window.scrollTo(0, y);
+    if(tab !== before) sideLanded = toSide && fromSide ? window.scrollY : null;
+    if(toSide) lastSide = tab;
   }
   // 入力欄は index.html に最終的な配置で書かれている。ここでは各部品に動作を結び付ける。
   function installLayout(){
