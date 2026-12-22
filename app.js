@@ -381,6 +381,7 @@ window.__damekeFmtFaintPct = fmtFaintPct;
   window.__damekeItemStatusText = itemStatusText;
   function pairedRow(label, atkText, defText){
     var tr = document.createElement('tr');
+      if(CALC_TALL_ROWS.indexOf(label) >= 0) tr.className = 'dameke-calc-tall';
     var th = document.createElement('th'); th.textContent = label; tr.appendChild(th);
     var tdA = document.createElement('td'); tdA.textContent = atkText || '-'; tr.appendChild(tdA);
     var tdD = document.createElement('td'); tdD.textContent = defText || '-'; tr.appendChild(tdD);
@@ -396,6 +397,8 @@ window.__damekeFmtFaintPct = fmtFaintPct;
   var calcTables = {};
   // ctx を渡すと、画面(計算機の入力欄)を読む代わりにその値を使う(ミニゲーム「ダメージ予想」の計算過程用)。
   // ctx: { defenderTeraType, attackerHpManual, defenderHpManual }。計算機自身の表示では渡さない。
+  // 名前の長さで1行にも2行にもなる行。スマホ幅では、いつも2行ぶんの高さにそろえる(style.css)。
+  var CALC_TALL_ROWS = ['持ち物','特性','計算上タイプ','実効ランク','ランク補正後実数値'];
   function renderCalcTable(result, hostId, ctx){
     hostId = hostId || 'v082hCalcTable';
     var host = calcTables[hostId];
@@ -1387,7 +1390,7 @@ window.__damekeFmtFaintPct = fmtFaintPct;
     usageTop(side,'natures',3).forEach(function(x){
       var has=Array.prototype.some.call(sel.options, function(o){ return o.value===x.id; });
       if(!has) return;
-      var b=make('button','v082h-ability-chip',x.id); b.type='button';
+      var b=make('button','v082h-ability-chip',x.id); b.type='button'; b.dataset.value=x.id;
       var rate=usageRateText(x.rate);
       if(rate) b.appendChild(make('span','dameke-usage-rate',rate));
       b.addEventListener('click', function(){ if(sel.value!==x.id){ sel.value=x.id; dispatchChange(sel); } });
@@ -1513,15 +1516,33 @@ window.__damekeFmtFaintPct = fmtFaintPct;
   }
   function selectByText(selectId, label){ var s=q(selectId); if(!s) return false; for(var i=0;i<s.options.length;i++){ if(s.options[i].textContent===label || s.options[i].value===label){ s.value=s.options[i].value; dispatchChange(s); return true; } } return false; }
 
-  function setActiveSide(side){
-    document.body.classList.remove('v082h-tab-attacker','v082h-tab-defender');
-    document.body.classList.add('v082h-tab-'+side);
-    all('.v082h-side-tabs button').forEach(function(b){ b.classList.toggle('active', b.dataset.side===side); });
+  // 狭い画面では、計算画面を 攻撃側 / 防御側 / 場 / 結果 の4つに分けて1つずつ見せる(#damekeCalcTabs)。
+  // 広い画面ではタブを出さず、すべて並べる(どのタブでも見え方は同じ)。
+  var CALC_TABS = ['attacker','defender','field','result'], tabScroll = {}, calcTab = null;
+  function setActiveSide(tab, fromUser){
+    if(CALC_TABS.indexOf(tab) < 0) return;
+    var bar = q('damekeCalcTabs'), before = calcTab;
+    if(before) tabScroll[before] = window.scrollY;
+    calcTab = tab;
+    CALC_TABS.forEach(function(t){ document.body.classList.toggle('v082h-tab-'+t, t === tab); });
+    all('#damekeCalcTabs button').forEach(function(b){ var on = b.dataset.side === tab; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    if(tab === 'field' && window.__damekeFieldFoldDetails) window.__damekeFieldFoldDetails.open = true;
+    if(!fromUser) return;
+    var N = window.DAMEKE_NUM, cur = N && N.current(), isSide = tab === 'attacker' || tab === 'defender';
+    // 能力の入力パネルを開いたまま攻撃側/防御側を切り替えたら、切り替えた側の入力に変える。
+    if(cur && isSide && String(cur.id).indexOf('calc-') === 0 && cur.id !== 'calc-'+tab) openStatDock(tab, cur.page, cur.focus);
+    else if(cur && !isSide) N.close();
+    if(!bar || !bar.offsetHeight) return;
+    // 攻撃側と防御側は同じ並びなので、見ていた高さのまま入れ替える。ほかは前に見ていた位置へ戻す。
+    var top = bar.parentNode.getBoundingClientRect().top + window.scrollY;
+    var y = (isSide && (before === 'attacker' || before === 'defender')) ? window.scrollY : (tabScroll[tab] || 0);
+    if(window.scrollY <= top && y <= top) return;
+    window.scrollTo(0, Math.max(y, Math.min(window.scrollY, top)));
   }
   // 入力欄は index.html に最終的な配置で書かれている。ここでは各部品に動作を結び付ける。
   function installLayout(){
     var swap=q('v082hSwapBtn'); if(swap) swap.addEventListener('click', swapSides);
-    all('.v082h-side-tabs button').forEach(function(b){ b.addEventListener('click', function(){ setActiveSide(b.dataset.side); }); });
+    all('#damekeCalcTabs button').forEach(function(b){ b.addEventListener('click', function(){ setActiveSide(b.dataset.side, true); }); });
     ['attacker','defender'].forEach(function(side){
       var group=document.querySelector('.v082h-box.v082h-'+side+' .dameke-btn-group-poke');
       if(!group) return;
@@ -1558,7 +1579,7 @@ window.__damekeFmtFaintPct = fmtFaintPct;
     usageTop(side,'abilities',99).forEach(function(x){ abilityRates[x.id]=usageRateText(x.rate); });
     names.forEach(function(name){
       if(!name || name==='なし') return;
-      var b=make('button','v082h-ability-chip',name); b.type='button';
+      var b=make('button','v082h-ability-chip',name); b.type='button'; b.dataset.value=name;
       if(abilityRates[name]) b.appendChild(make('span','dameke-usage-rate',abilityRates[name]));
       b.addEventListener('click',function(){ selectByText(side+'AbilitySelect', name); });
       host.appendChild(b);
@@ -1644,59 +1665,24 @@ window.__damekeFmtFaintPct = fmtFaintPct;
       if(document.activeElement !== actualEl) actualEl.value = actual ? actual[k] : '';
     });
 
+    // 現HPの入力パネルのスライダーは、いまの最大HPまで。
+    var hpEl = q(side+'CurrentHp'); if(hpEl && actual) hpEl.setAttribute('data-num-soft', actual.H);
     renderStatGrid(side);
     renderIvGrid(side);
   }
 
-  // ---- 詳細ステータス: 表示用の表と編集シート(v2.6.2) ----
+  // ---- 詳細ステータス: 表示用の表 ----
   // 努力値・実数値・ランク(命中・回避・急所を含む)は、元の入力欄(.dameke-stat-src、画面外)に値を持つ。
-  // ここでは、その値を見やすい表(各能力の列がボタン)で表示し、列を押すとその能力の編集シートを表の下に開く。
-  // シートでの操作は元の入力欄へ値を入れて change を発火するだけ(手で入力したときと同じ。計算・保存・
-  // 呼び出し・攻防交代は元の入力欄をそのまま使う)。表とシートは updateReadOnlyStatRows のたびに描き直す。
+  // ここでは、その値を見やすい表(各能力の列がボタン)で表示し、押すと共通の入力パネル(common.js)を開く。
+  // パネルでの操作は元の入力欄へ値を入れて change を発火するだけ(計算・保存・呼び出し・攻防交代は
+  // 元の入力欄をそのまま使う)。表は updateReadOnlyStatRows のたびに描き直す。
   var STAT_MAIN_KEYS = ['H','A','B','C','D','S'];
   var STAT_NAMES = { H:'HP', A:'こうげき', B:'ぼうぎょ', C:'とくこう', D:'とくぼう', S:'すばやさ', acc:'命中', eva:'回避', critical:'急所' };
-  var statEditorKey = { attacker:null, defender:null };
   function statSubKeys(side){ return side === 'attacker' ? ['acc','eva','critical'] : ['acc','eva']; }
   function statOrder(side){ return STAT_MAIN_KEYS.concat(statSubKeys(side)); }
   function statSrcInput(side, key, kind){ return key === 'critical' ? q('critical') : q(side+'_'+key+'_'+kind); }
   function statIntValue(el, fallback){ var n = el ? parseInt(el.value, 10) : NaN; return isNaN(n) ? fallback : n; }
   function signedText(n){ return n > 0 ? '+'+n : String(n); }
-  // 元の入力欄に値を入れて、手で入力したときと同じく change を発火する。
-  function setStatSrc(side, key, kind, value){
-    var el = statSrcInput(side, key, kind);
-    if(!el || el.value === String(value)) return;
-    el.value = String(value);
-    dispatchChange(el);
-  }
-  // その能力の、努力値 ev のときの実数値(現在の性格・個体値・レベル・ほかの努力値で計算)。
-  function actualAtEv(side, key, ev){
-    var C = window.DAMEKE_CALC, p = currentPokemon(side);
-    if(!C || !C.getActualStats || !p) return null;
-    var snap = statsSnapshot(side);
-    snap.evs = Object.assign({}, snap.evs); snap.evs[key] = String(ev);
-    var r = C.getActualStats(p, valueOf(side+'Level'), snap);
-    return r ? r[key] : null;
-  }
-  function statRange(side, key){ return { lo: actualAtEv(side, key, 0), hi: actualAtEv(side, key, 32) }; }
-  // 実数値を target にするための努力値(target に届く最小の努力値)。範囲外は端に寄せる。
-  function evForActual(side, key, target){
-    var r = window.__damekeReverseLookupEv ? window.__damekeReverseLookupEv(side, key, target) : null;
-    return r ? r.ev : null;
-  }
-  // 実数値を1段階上げ下げしたときの努力値(実数値が変わる最小の努力値)。変えられなければ null。
-  function evForActualStep(side, key, dir){
-    var cur = statIntValue(statSrcInput(side, key, 'ev'), 0), curActual = actualAtEv(side, key, cur);
-    if(curActual == null) return null;
-    var ev;
-    if(dir > 0){
-      for(ev = cur + 1; ev <= 32; ev++){ var a = actualAtEv(side, key, ev); if(a > curActual) return ev; }
-      return null;
-    }
-    var target = null;
-    for(ev = cur - 1; ev >= 0; ev--){ var b = actualAtEv(side, key, ev); if(b < curActual){ target = b; break; } }
-    return target == null ? null : evForActual(side, key, target);
-  }
-
   // 表は「表示」(普通の表の見た目)。能力ごとの列(見出し〜ランク)全体が押せる範囲で、見出しの横の ▾ で
   // 「押すと下に開く」ことを示す(開いている列は ▴ と淡い色)。命中・回避・急所も同じ形の小さな表にする。
   function statColumn(side, k, rows){
@@ -1709,7 +1695,7 @@ window.__damekeFmtFaintPct = fmtFaintPct;
     head.appendChild(make('span', 'dameke-statgrid-mark', '▾'));
     b.appendChild(head);
     rows.forEach(function(cls){ b.appendChild(make('span', cls)); });
-    b.addEventListener('click', function(){ toggleStatEditor(side, k); });
+    b.addEventListener('click', function(e){ openStatDock(side, k.length > 1 || (k !== 'H' && e.target.closest('.dameke-statgrid-rank')) ? 'rank' : 'ev', k); });
     return b;
   }
   function buildStatGrid(side){
@@ -1742,7 +1728,7 @@ window.__damekeFmtFaintPct = fmtFaintPct;
     var p = currentPokemon(side);
     var C = window.DAMEKE_CALC;
     var actual = (p && C && C.getActualStats) ? C.getActualStats(p, valueOf(side+'Level'), statsSnapshot(side)) : null;
-    var open = statEditorKey[side];
+    var open = dockFocus(side, ['ev','rank']);
     STAT_MAIN_KEYS.forEach(function(k){
       var b = grid.querySelector('.dameke-statgrid-col[data-key="'+k+'"]');
       if(!b) return;
@@ -1766,194 +1752,41 @@ window.__damekeFmtFaintPct = fmtFaintPct;
       markOpen(b, open === k);
       b.setAttribute('aria-label', STAT_NAMES[k]+'ランク '+val.textContent+'（押すと編集）');
     });
-    renderStatEditor(side);
+    if(window.DAMEKE_NUM) window.DAMEKE_NUM.refresh();
   }
 
-  function toggleStatEditor(side, key){
-    statEditorKey[side] = statEditorKey[side] === key ? null : key;
-    renderStatGrid(side);
-    var ed = q('damekeStatEditor_'+side);
-    if(statEditorKey[side] && ed) requestAnimationFrame(function(){ try{ ed.scrollIntoView({ block:'nearest' }); }catch(e){} });
+  // 表を押したら、共通の入力パネル(common.js の DAMEKE_NUM)で6能力をまとめて入力する。
+  // page: 'ev'(努力値・実数値) / 'rank'(命中・回避・急所を含む) / 'iv'(レベル・個体値)
+  function openStatDock(side, page, key){
+    var N = window.DAMEKE_NUM; if(!N) return;
+    var cur = N.current();
+    if(cur && cur.id === 'calc-'+side && cur.page === page && cur.focus === key && !cur.keypad){ N.close(); return; }
+    function row(kind, k){ return { key:k, el:function(){ return kind === 'iv' ? ivSrc(side, k) : statSrcInput(side, k, kind); }, actual: kind === 'ev' ? function(){ return q(side+'_'+k+'_actual'); } : null }; }
+    var fold = q('damekeIvGrid_'+side), grid = q('damekeStatGrid_'+side);
+    N.openGroup({
+      id:'calc-'+side, side:side, title: side === 'attacker' ? '攻撃側' : '防御側', page:page, focus:key,
+      pages:[
+        { key:'ev', rows:STAT_MAIN_KEYS.map(function(k){ return row('ev', k); }) },
+        { key:'rank', rows:STAT_MAIN_KEYS.slice(1).concat(statSubKeys(side)).map(function(k){ return row('rank', k); }) },
+        { key:'iv', rows:IV_KEYS.map(function(k){ return row('iv', k); }) }
+      ],
+      anchor:function(){ return page === 'iv' ? fold : grid; },
+      alive:function(){ var p = q('panel-calculator'); return !!p && !p.hidden; },
+      inlineHost:function(){ return page === 'iv' && fold && fold.getClientRects().length ? fold : q('damekeStatGridSub_'+side); },
+      natureClass:function(k){ var m = (window.DAMEKE_COMMON.NATURE_STAT_MAP || {})[valueOf(side+'_nature')] || []; return page !== 'iv' && m[0] === k ? 'v082h-stat-boost' : (page !== 'iv' && m[1] === k ? 'v082h-stat-drop' : ''); },
+      onChange:function(){ renderStatGrid(side); renderIvGrid(side); },
+      onClose:function(){ setTimeout(function(){ renderStatGrid(side); renderIvGrid(side); }, 0); }
+    });
   }
-  function closeStatEditor(side){
-    if(!statEditorKey[side]) return;
-    var key = statEditorKey[side];
-    statEditorKey[side] = null;
-    renderStatGrid(side);
-    var b = document.querySelector('#damekeStatGrid_'+side+' [data-key="'+key+'"], #damekeStatGridSub_'+side+' [data-key="'+key+'"]');
-    if(b && b.focus) try{ b.focus({ preventScroll:true }); }catch(e){}
-  }
-  window.__damekeCloseStatEditor = closeStatEditor;
-
-  // 編集シートの中身。開いている項目が変わったときだけ作り直し、それ以外は値だけを更新する
-  // (入力中の実数値欄を上書きしないため)。
-  function renderStatEditor(side){
-    var ed = q('damekeStatEditor_'+side);
-    if(!ed) return;
-    var key = statEditorKey[side];
-    if(!key){ if(!ed.hidden){ ed.hidden = true; ed.innerHTML = ''; ed.removeAttribute('data-key'); } return; }
-    if(ed.getAttribute('data-key') !== key) buildStatEditor(side, key, ed);
-    ed.hidden = false;
-    var isMain = STAT_MAIN_KEYS.indexOf(key) >= 0;
-    if(isMain){
-      var ev = statIntValue(statSrcInput(side, key, 'ev'), 0);
-      var evVal = ed.querySelector('.dameke-stateditor-evval');
-      if(evVal && document.activeElement !== evVal) evVal.value = String(ev);
-      var slider = ed.querySelector('.dameke-stateditor-slider');
-      if(slider && document.activeElement !== slider) slider.value = String(ev);
-      var range = statRange(side, key), cur = actualAtEv(side, key, ev);
-      var inp = ed.querySelector('.dameke-stateditor-actual-input');
-      if(inp){
-        if(document.activeElement !== inp) inp.value = cur == null ? '' : String(cur);
-        inp.setAttribute('aria-valuemin', range.lo); inp.setAttribute('aria-valuemax', range.hi);
-      }
-      var guide = ed.querySelector('.dameke-stateditor-guide');
-      if(guide) guide.textContent = (range.lo == null) ? '' : (range.lo === range.hi ? String(range.lo) : range.lo + '〜' + range.hi);
-      ed.querySelectorAll('[data-ev-step]').forEach(function(b){ var d = +b.getAttribute('data-ev-step'); b.disabled = d < 0 ? ev <= 0 : ev >= 32; });
-      ed.querySelectorAll('[data-ev-set]').forEach(function(b){ b.classList.toggle('dameke-stateditor-active', +b.getAttribute('data-ev-set') === ev); });
-      ed.querySelectorAll('[data-actual-step]').forEach(function(b){ var d = +b.getAttribute('data-actual-step'); b.disabled = cur == null || (d < 0 ? cur <= range.lo : cur >= range.hi); });
-    }
-    if(key !== 'H'){
-      var rk = statIntValue(statSrcInput(side, key, 'rank'), 0);
-      var minR = key === 'critical' ? 0 : -6, maxR = key === 'critical' ? 3 : 6;
-      var rv = ed.querySelector('.dameke-stateditor-rankval');
-      if(rv){ rv.textContent = key === 'critical' ? (rk > 0 ? '+'+rk : '0') : signedText(rk); rv.className = 'dameke-stateditor-cell dameke-stateditor-rankval' + (rk > 0 ? ' dameke-statgrid-rank-up' : (rk < 0 ? ' dameke-statgrid-rank-down' : '')); }
-      ed.querySelectorAll('[data-rank-step]').forEach(function(b){ var d = +b.getAttribute('data-rank-step'); b.disabled = d < 0 ? rk <= minR : rk >= maxR; });
-      var rz = ed.querySelector('[data-rank-reset]'); if(rz) rz.disabled = rk === 0;
-    }
-    var title = ed.querySelector('.dameke-stateditor-title');
-    if(title) title.textContent = (isMain ? key + ' ' : '') + STAT_NAMES[key] + (isMain ? '' : 'ランク');
-  }
-  function buildStatEditor(side, key, ed){
-    ed.innerHTML = '';
-    ed.setAttribute('data-key', key);
-    var isMain = STAT_MAIN_KEYS.indexOf(key) >= 0;
-    var head = make('div', 'dameke-stateditor-head');
-    var prev = make('button', 'dameke-stateditor-nav', '‹'); prev.type = 'button'; prev.setAttribute('aria-label', '前の項目');
-    var next = make('button', 'dameke-stateditor-nav', '›'); next.type = 'button'; next.setAttribute('aria-label', '次の項目');
-    var title = make('span', 'dameke-stateditor-title');
-    var close = make('button', 'dameke-stateditor-close', '✕'); close.type = 'button'; close.setAttribute('aria-label', '閉じる');
-    function move(dir){ var o = statOrder(side), i = o.indexOf(statEditorKey[side]); statEditorKey[side] = o[(i + dir + o.length) % o.length]; renderStatGrid(side); }
-    prev.addEventListener('click', function(){ move(-1); });
-    next.addEventListener('click', function(){ move(1); });
-    close.addEventListener('click', function(){ closeStatEditor(side); });
-    var navGroup = make('div', 'dameke-stateditor-navgroup');
-    navGroup.appendChild(prev); navGroup.appendChild(title); navGroup.appendChild(next);
-    head.appendChild(navGroup); head.appendChild(close);
-    ed.appendChild(head);
-    function row(label){
-      var r = make('div', 'dameke-stateditor-row');
-      r.appendChild(make('span', 'dameke-stateditor-label', label));
-      var body = make('div', 'dameke-stateditor-controls'); r.appendChild(body); ed.appendChild(r);
-      return body;
-    }
-    function btn(cls, text, onClick, attrs){
-      var b = make('button', 'dameke-stateditor-btn ' + cls, text); b.type = 'button';
-      Object.keys(attrs || {}).forEach(function(a){ b.setAttribute(a, attrs[a]); });
-      b.addEventListener('click', onClick);
-      return b;
-    }
-    if(isMain){
-      // 努力値: −/＋、0・32、スライダー
-      var evBody = row('努力値');
-      var curEv = function(){ return statIntValue(statSrcInput(side, key, 'ev'), 0); };
-      evBody.appendChild(btn('dameke-stateditor-step', '−', function(){ setStatSrc(side, key, 'ev', Math.max(0, curEv() - 1)); }, { 'data-ev-step':'-1', 'aria-label':'努力値を1下げる' }));
-      var evInp = document.createElement('input');
-      evInp.type = 'text'; evInp.inputMode = 'numeric'; evInp.autocomplete = 'off';
-      evInp.className = 'dameke-stateditor-cell dameke-stateditor-evval';
-      evInp.setAttribute('aria-label', '努力値'); evInp.setAttribute('enterkeyhint', 'done');
-      // 数字以外は入らない。32を超える値は32に置き換える。Enterか欄を離れたときに確定。
-      evInp.addEventListener('input', function(e){
-        e.stopPropagation();
-        var d = evInp.value.replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[^0-9]/g, '');
-        if(d !== '' && +d > 32) d = '32';
-        if(evInp.value !== d) evInp.value = d;
-      });
-      function commitEv(){ var n = parseInt(evInp.value, 10); if(isNaN(n)){ renderStatEditor(side); return; } setStatSrc(side, key, 'ev', Math.max(0, Math.min(32, n))); renderStatGrid(side); }
-      evInp.addEventListener('change', function(e){ e.stopPropagation(); commitEv(); });
-      evInp.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); commitEv(); evInp.blur(); } });
-      evInp.addEventListener('focus', function(){ try{ evInp.select(); }catch(e){} });
-      evBody.appendChild(evInp);
-      evBody.appendChild(btn('dameke-stateditor-step', '＋', function(){ setStatSrc(side, key, 'ev', Math.min(32, curEv() + 1)); }, { 'data-ev-step':'1', 'aria-label':'努力値を1上げる' }));
-      var slider = document.createElement('input');
-      slider.type = 'range'; slider.min = '0'; slider.max = '32'; slider.step = '1';
-      slider.className = 'dameke-stateditor-slider'; slider.setAttribute('aria-label', '努力値');
-      // ドラッグ中は表示だけ追従し、離したときに入力する(1段ごとに再計算しないため)。
-      slider.addEventListener('input', function(e){
-        e.stopPropagation();
-        var v = +slider.value, ev = ed.querySelector('.dameke-stateditor-evval'), inp = ed.querySelector('.dameke-stateditor-actual-input');
-        if(ev) ev.value = String(v);
-        var a = actualAtEv(side, key, v); if(inp && a != null) inp.value = String(a);
-      });
-      slider.addEventListener('change', function(e){ e.stopPropagation(); setStatSrc(side, key, 'ev', +slider.value); });
-      // スライダーの両端に「0」「32」(押すとその値)。
-      var sliderWrap = make('div', 'dameke-stateditor-row dameke-stateditor-slider-row');
-      sliderWrap.appendChild(make('span', 'dameke-stateditor-label'));
-      sliderWrap.appendChild(btn('dameke-stateditor-quick', '0', function(){ setStatSrc(side, key, 'ev', 0); }, { 'data-ev-set':'0', 'aria-label':'努力値を0にする' }));
-      sliderWrap.appendChild(slider);
-      sliderWrap.appendChild(btn('dameke-stateditor-quick', '32', function(){ setStatSrc(side, key, 'ev', 32); }, { 'data-ev-set':'32', 'aria-label':'努力値を32にする' }));
-      ed.appendChild(sliderWrap);
-      // 実数値: −/＋(実数値が変わるところまで)、直接入力(範囲外は入らない)
-      var acBody = row('実数値');
-      acBody.appendChild(btn('dameke-stateditor-step', '−', function(){ var ev = evForActualStep(side, key, -1); if(ev != null) setStatSrc(side, key, 'ev', ev); }, { 'data-actual-step':'-1', 'aria-label':'実数値を下げる' }));
-      var inp = document.createElement('input');
-      inp.type = 'text'; inp.inputMode = 'numeric'; inp.autocomplete = 'off'; inp.className = 'dameke-stateditor-cell dameke-stateditor-actual-input';
-      inp.setAttribute('aria-label', '実数値'); inp.setAttribute('enterkeyhint', 'done');
-      acBody.appendChild(inp);
-      acBody.appendChild(btn('dameke-stateditor-step', '＋', function(){ var ev = evForActualStep(side, key, 1); if(ev != null) setStatSrc(side, key, 'ev', ev); }, { 'data-actual-step':'1', 'aria-label':'実数値を上げる' }));
-      var guideRow = make('div', 'dameke-stateditor-row dameke-stateditor-guide-row');
-      guideRow.appendChild(make('span', 'dameke-stateditor-label'));
-      var guideText = make('span', 'dameke-stateditor-guide-text');
-      guideText.appendChild(make('span', 'dameke-stateditor-guide-label', '範囲：'));
-      guideText.appendChild(make('span', 'dameke-stateditor-guide'));
-      guideRow.appendChild(guideText);
-      ed.appendChild(guideRow);
-      // 数字以外は入らない。上限を超える値は上限に置き換える(下限は入力の途中で下回るので、確定時に寄せる)。
-      inp.addEventListener('input', function(e){
-        e.stopPropagation();
-        var digits = inp.value.replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[^0-9]/g, '');
-        var hi = statRange(side, key).hi;
-        if(digits !== '' && hi != null && +digits > hi) digits = String(hi);
-        if(inp.value !== digits) inp.value = digits;
-      });
-      function commitActual(){
-        var r = statRange(side, key);
-        if(r.lo == null) return;
-        var t = parseInt(inp.value, 10);
-        if(isNaN(t)){ renderStatEditor(side); return; }
-        t = Math.max(r.lo, Math.min(r.hi, t));
-        var ev = evForActual(side, key, t);
-        if(ev != null){ setStatSrc(side, key, 'ev', ev); }
-        inp.value = String(actualAtEv(side, key, statIntValue(statSrcInput(side, key, 'ev'), 0)));
-        renderStatGrid(side);
-      }
-      inp.addEventListener('change', function(e){ e.stopPropagation(); commitActual(); });
-      inp.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); commitActual(); inp.blur(); } });
-      inp.addEventListener('focus', function(){ try{ inp.select(); }catch(e){} });
-    }
-    if(key !== 'H'){
-      var rkBody = row('ランク');
-      var minR = key === 'critical' ? 0 : -6, maxR = key === 'critical' ? 3 : 6;
-      var curR = function(){ return statIntValue(statSrcInput(side, key, 'rank'), 0); };
-      rkBody.appendChild(btn('dameke-stateditor-step', '−', function(){ setStatSrc(side, key, 'rank', Math.max(minR, curR() - 1)); }, { 'data-rank-step':'-1', 'aria-label':'ランクを1下げる' }));
-      rkBody.appendChild(make('span', 'dameke-stateditor-cell dameke-stateditor-rankval'));
-      rkBody.appendChild(btn('dameke-stateditor-step', '＋', function(){ setStatSrc(side, key, 'rank', Math.min(maxR, curR() + 1)); }, { 'data-rank-step':'1', 'aria-label':'ランクを1上げる' }));
-      rkBody.appendChild(btn('dameke-stateditor-quick dameke-stateditor-rank-reset', '±0', function(){ setStatSrc(side, key, 'rank', 0); }, { 'data-rank-reset':'1', 'aria-label':'ランクを0に戻す', 'title':'0に戻す' }));
-    }
+  function dockFocus(side, pages){
+    var c = window.DAMEKE_NUM && window.DAMEKE_NUM.current();
+    return c && c.id === 'calc-'+side && pages.indexOf(c.page) >= 0 ? (c.focus || null) : null;
   }
   // ---- レベル・個体値: 努力値と同じく、表(表示)を押すと下に編集シートを開く(v2.6.2) ----
   var IV_KEYS = ['lv','H','A','B','C','D','S'];
-  var ivEditorKey = { attacker:null, defender:null };
   function ivSrc(side, k){ return k === 'lv' ? q(side+'Level') : q(side+'_'+k+'_iv'); }
   function ivBounds(k){ return k === 'lv' ? { lo:1, hi:100, def:50 } : { lo:0, hi:31, def:31 }; }
   function ivValue(side, k){ var b = ivBounds(k); return statIntValue(ivSrc(side, k), b.def); }
-  function setIvSrc(side, k, v){
-    var el = ivSrc(side, k), b = ivBounds(k);
-    v = Math.max(b.lo, Math.min(b.hi, v));
-    if(!el || el.value === String(v)) return;
-    el.value = String(v);
-    dispatchChange(el);
-  }
   function ivColumn(side, k){
     var b = make('button', 'dameke-statgrid-col'); b.type = 'button'; b.setAttribute('data-key', k);
     var head = make('span', 'dameke-statgrid-head');
@@ -1962,7 +1795,7 @@ window.__damekeFmtFaintPct = fmtFaintPct;
     head.appendChild(name); head.appendChild(make('span', 'dameke-statgrid-mark', '▾'));
     b.appendChild(head);
     b.appendChild(make('span', 'dameke-statgrid-val'));
-    b.addEventListener('click', function(){ toggleIvEditor(side, k); });
+    b.addEventListener('click', function(){ openStatDock(side, 'iv', k); });
     return b;
   }
   function buildIvGrid(side){
@@ -1981,7 +1814,7 @@ window.__damekeFmtFaintPct = fmtFaintPct;
     var lv = q('damekeLvGrid_'+side), iv = q('damekeIvGrid_'+side);
     if(!lv || !iv) return;
     buildIvGrid(side);
-    var open = ivEditorKey[side];
+    var open = dockFocus(side, ['iv']);
     IV_KEYS.forEach(function(k){
       var b = (k === 'lv' ? lv : iv).querySelector('.dameke-statgrid-col[data-key="'+k+'"]'); if(!b) return;
       var v = ivValue(side, k);
@@ -1989,110 +1822,9 @@ window.__damekeFmtFaintPct = fmtFaintPct;
       markOpen(b, open === k);
       b.setAttribute('aria-label', (k === 'lv' ? 'レベル ' : k + ' 個体値 ') + v + '（押すと編集）');
     });
-    renderIvEditor(side);
   }
-  function toggleIvEditor(side, k){
-    ivEditorKey[side] = ivEditorKey[side] === k ? null : k;
-    renderIvGrid(side);
-    var ed = q('damekeIvEditor_'+side);
-    if(ivEditorKey[side] && ed) requestAnimationFrame(function(){ try{ ed.scrollIntoView({ block:'nearest' }); }catch(e){} });
-  }
-  function closeIvEditor(side){
-    if(!ivEditorKey[side]) return;
-    var k = ivEditorKey[side];
-    ivEditorKey[side] = null;
-    renderIvGrid(side);
-    var b = document.querySelector('#damekeLvGrid_'+side+' [data-key="'+k+'"], #damekeIvGrid_'+side+' [data-key="'+k+'"]');
-    if(b && b.focus) try{ b.focus({ preventScroll:true }); }catch(e){}
-  }
-  function renderIvEditor(side){
-    var ed = q('damekeIvEditor_'+side);
-    if(!ed) return;
-    var k = ivEditorKey[side];
-    if(!k){ if(!ed.hidden){ ed.hidden = true; ed.innerHTML = ''; ed.removeAttribute('data-key'); } return; }
-    if(ed.getAttribute('data-key') !== k) buildIvEditor(side, k, ed);
-    ed.hidden = false;
-    var v = ivValue(side, k), b = ivBounds(k);
-    var inp = ed.querySelector('.dameke-stateditor-cell');
-    if(inp && document.activeElement !== inp) inp.value = String(v);
-    var slider = ed.querySelector('.dameke-stateditor-slider');
-    if(slider && document.activeElement !== slider) slider.value = String(v);
-    ed.querySelectorAll('[data-iv-step]').forEach(function(x){ var d = +x.getAttribute('data-iv-step'); x.disabled = d < 0 ? v <= b.lo : v >= b.hi; });
-    ed.querySelectorAll('[data-iv-set]').forEach(function(x){ x.classList.toggle('dameke-stateditor-active', +x.getAttribute('data-iv-set') === v); });
-    var title = ed.querySelector('.dameke-stateditor-title');
-    if(title) title.textContent = k === 'lv' ? 'レベル' : k + ' ' + STAT_NAMES[k];
-  }
-  function buildIvEditor(side, k, ed){
-    ed.innerHTML = '';
-    ed.setAttribute('data-key', k);
-    var b = ivBounds(k);
-    function btn(cls, text, onClick, attrs){
-      var x = make('button', 'dameke-stateditor-btn ' + cls, text); x.type = 'button';
-      Object.keys(attrs || {}).forEach(function(a){ x.setAttribute(a, attrs[a]); });
-      x.addEventListener('click', onClick);
-      return x;
-    }
-    var head = make('div', 'dameke-stateditor-head');
-    var navGroup = make('div', 'dameke-stateditor-navgroup');
-    function move(dir){ var i = IV_KEYS.indexOf(ivEditorKey[side]); ivEditorKey[side] = IV_KEYS[(i + dir + IV_KEYS.length) % IV_KEYS.length]; renderIvGrid(side); }
-    function nav(text, dir, label){ var x = make('button', 'dameke-stateditor-nav', text); x.type = 'button'; x.setAttribute('aria-label', label); x.addEventListener('click', function(){ move(dir); }); return x; }
-    navGroup.appendChild(nav('‹', -1, '前の項目'));
-    navGroup.appendChild(make('span', 'dameke-stateditor-title'));
-    navGroup.appendChild(nav('›', 1, '次の項目'));
-    head.appendChild(navGroup);
-    var close = make('button', 'dameke-stateditor-close', '✕'); close.type = 'button'; close.setAttribute('aria-label', '閉じる');
-    close.addEventListener('click', function(){ closeIvEditor(side); });
-    head.appendChild(close);
-    ed.appendChild(head);
-    // 値: − | 入力欄 | ＋ | (レベルは「50」)
-    var row = make('div', 'dameke-stateditor-row');
-    row.appendChild(make('span', 'dameke-stateditor-label', k === 'lv' ? 'レベル' : '個体値'));
-    var cur = function(){ return ivValue(side, k); };
-    row.appendChild(btn('dameke-stateditor-step', '−', function(){ setIvSrc(side, k, cur() - 1); }, { 'data-iv-step':'-1', 'aria-label':'1下げる' }));
-    var inp = document.createElement('input');
-    inp.type = 'text'; inp.inputMode = 'numeric'; inp.autocomplete = 'off';
-    inp.className = 'dameke-stateditor-cell'; inp.setAttribute('aria-label', k === 'lv' ? 'レベル' : '個体値'); inp.setAttribute('enterkeyhint', 'done');
-    // 数字以外は入らない。上限を超える値は上限に置き換える(下限はEnterか欄を離れたときに寄せる)。
-    inp.addEventListener('input', function(e){
-      e.stopPropagation();
-      var d = inp.value.replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[^0-9]/g, '');
-      if(d !== '' && +d > b.hi) d = String(b.hi);
-      if(inp.value !== d) inp.value = d;
-    });
-    function commit(){ var n = parseInt(inp.value, 10); if(isNaN(n)){ renderIvEditor(side); return; } setIvSrc(side, k, n); renderIvGrid(side); }
-    inp.addEventListener('change', function(e){ e.stopPropagation(); commit(); });
-    inp.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); commit(); inp.blur(); } });
-    inp.addEventListener('focus', function(){ try{ inp.select(); }catch(e){} });
-    row.appendChild(inp);
-    row.appendChild(btn('dameke-stateditor-step', '＋', function(){ setIvSrc(side, k, cur() + 1); }, { 'data-iv-step':'1', 'aria-label':'1上げる' }));
-    if(k === 'lv') row.appendChild(btn('dameke-stateditor-quick dameke-stateditor-rank-reset', '50', function(){ setIvSrc(side, k, 50); }, { 'data-iv-set':'50', 'aria-label':'レベル50にする' }));
-    ed.appendChild(row);
-    // スライダー: 最小 | スライダー | 最大
-    var sRow = make('div', 'dameke-stateditor-row dameke-stateditor-slider-row');
-    sRow.appendChild(make('span', 'dameke-stateditor-label'));
-    sRow.appendChild(btn('dameke-stateditor-quick', String(b.lo), function(){ setIvSrc(side, k, b.lo); }, { 'data-iv-set':String(b.lo) }));
-    var slider = document.createElement('input');
-    slider.type = 'range'; slider.min = String(b.lo); slider.max = String(b.hi); slider.step = '1';
-    slider.className = 'dameke-stateditor-slider'; slider.setAttribute('aria-label', k === 'lv' ? 'レベル' : '個体値');
-    slider.addEventListener('input', function(e){ e.stopPropagation(); if(inp) inp.value = slider.value; });
-    slider.addEventListener('change', function(e){ e.stopPropagation(); setIvSrc(side, k, +slider.value); });
-    sRow.appendChild(slider);
-    sRow.appendChild(btn('dameke-stateditor-quick', String(b.hi), function(){ setIvSrc(side, k, b.hi); }, { 'data-iv-set':String(b.hi) }));
-    ed.appendChild(sRow);
-  }
-
   function initStatEditors(){
     ['attacker','defender'].forEach(function(side){ buildStatGrid(side); renderStatGrid(side); buildIvGrid(side); renderIvGrid(side); });
-    document.addEventListener('keydown', function(e){
-      if(e.key !== 'Escape') return;
-      ['attacker','defender'].forEach(function(side){
-        var ed = q('damekeStatEditor_'+side);
-        var panel = q('v082hStatsPanel_'+side), ae = document.activeElement;
-        if(ed && !ed.hidden && (!ae || ae === document.body || (panel && panel.contains(ae)))) closeStatEditor(side);
-        var ived = q('damekeIvEditor_'+side);
-        if(ived && !ived.hidden && (!ae || ae === document.body || (panel && panel.contains(ae)))) closeIvEditor(side);
-      });
-    });
   }
 
   // 詳細ステータス欄(index.html に配置済み)の動作。登録順は以前の組み立て時と同じ。
@@ -2109,12 +1841,6 @@ window.__damekeFmtFaintPct = fmtFaintPct;
       natureSel.addEventListener('change', function(){ updateNatureStatColors(side); updateReadOnlyStatRows(side); });
       setTimeout(function(){ updateNatureStatColors(side); updateReadOnlyStatRows(side); }, 0);
     }
-    // 努力値・実数値・ランク(命中・回避・急所を含む)の表の数値入力に、スマホ用のナンバーピッカーを付ける
-    // (実数値は範囲が決まっていないため付けない)。
-    all('.v082h-stat-table > .v082h-stat-row input[type="number"]', panel).forEach(function(input){
-      var mn=parseInt(input.min,10), mx=parseInt(input.max,10);
-      if(!/_actual$/.test(input.id) && !isNaN(mn) && !isNaN(mx)) attachNumberPicker(input, mn, mx);
-    });
     var levelInputEl = q(side+'Level');
     if(levelInputEl){
       levelInputEl.addEventListener('input', function(){ updateReadOnlyStatRows(side); });
@@ -2143,9 +1869,6 @@ window.__damekeFmtFaintPct = fmtFaintPct;
     all('.v082h-hp-buttons button', panel).forEach(function(b, i){
       b.addEventListener('click', function(){ applyHpFraction(side, [1,2,3,4][i]); });
     });
-    // レベル・個体値(折り畳み内)
-    if(levelInputEl) attachNumberPicker(levelInputEl, 1, 100);
-    ['H','A','B','C','D','S'].forEach(function(k){ var iv=q(side+'_'+k+'_iv'); if(iv) attachNumberPicker(iv, parseInt(iv.min,10), parseInt(iv.max,10)); });
   }
   function updateRemainingEvDisplay(side){
     var textEl = q('v082hEvRemainingText_'+side);
@@ -2180,22 +1903,6 @@ window.__damekeFmtFaintPct = fmtFaintPct;
       cell.classList.toggle('v082h-stat-drop', k === pair.down);
     });
   }
-  function attachNumberPicker(input, min, max){
-    if(!input || input.getAttribute('data-v082h-picker')) return;
-    input.setAttribute('data-v082h-picker', '1');
-    var sel = document.createElement('select');
-    sel.className = 'v082h-num-picker';
-    for(var v=min; v<=max; v++){
-      var op = document.createElement('option'); op.value=String(v); op.textContent=String(v);
-      sel.appendChild(op);
-    }
-    sel.value = input.value !== '' ? input.value : String(min);
-    sel.addEventListener('change', function(){ input.value = sel.value; dispatchChange(input); });
-    input.addEventListener('change', function(){ if(sel.value !== input.value && input.value !== '') sel.value = input.value; });
-    if(input.parentNode) input.parentNode.insertBefore(sel, input.nextSibling);
-  }
-  window.__damekeAttachNumberPicker = attachNumberPicker;
-
   function show(id, visible){ var l=labelOf(id); if(l) l.style.display=visible?'':'none'; }
   function detailVisible(id){ var d=q(id); if(!d) return; var visible=false; all('label',d).forEach(function(l){ if(l.style.display!=='none') visible=true; }); d.style.display=visible?'':'none'; if(visible) d.open=true; }
   function selectedMove(){ var D=window.DAMEKE_DATA || {}; return (D.moves||[]).find(function(m){ return m.id===valueOf('moveSelect'); }) || {}; }
@@ -2250,7 +1957,7 @@ window.__damekeFmtFaintPct = fmtFaintPct;
 
   function restructureConditions(){
     // 天候・フィールドを変える特性の自動反映(v2.2.0)が、「場」の折り畳み(details)自体を開けるよう公開する。
-    window.__damekeFieldFoldDetails = all('#panel-calculator details.v082h-section-details').find(function(d){ var sm=d.querySelector('summary'); return sm && sm.textContent==='場'; }) || null;
+    window.__damekeFieldFoldDetails = all('#panel-calculator details.v082h-section-details').find(function(d){ var sm=d.querySelector('summary'); return sm && sm.textContent.trim()==='場'; }) || null;
     // 攻撃側条件・防御側条件の折り畳みは、開閉を連動させる。
     var atk=document.querySelector('.v082h-cond-wrap > details.v082h-attacker'), def=document.querySelector('.v082h-cond-wrap > details.v082h-defender');
     if(atk && def){
@@ -2470,6 +2177,7 @@ window.__damekeFmtFaintPct = fmtFaintPct;
     // 攻防交代前の状態を表示し続けてしまう -- 直接再描画を呼んで同期する。
     if(window.__damekeRenderFormButtons) window.__damekeRenderFormButtons();
     if(window.__damekeSwapPreMegaMemory) window.__damekeSwapPreMegaMemory();
+    if(window.__damekeSwapEntryRank) window.__damekeSwapEntryRank();
     if(window.__damekeCalculate) window.__damekeCalculate(); // the one recalculation for this swap
   }
 
@@ -2719,7 +2427,7 @@ window.__damekeFmtFaintPct = fmtFaintPct;
     return box;
   }
   // 結果枠内の技①/技②切り替えタブ(狭い画面での攻撃側/防御側切り替えと同じ2ボタン形式)。
-  // アクティブ状態の配色は、側切り替えタブの青(#2563eb、攻撃側/防御側の識別色)と紛らわしく
+  // アクティブ状態の配色は、側切り替えタブの青(#2f62ad、攻撃側/防御側の識別色)と紛らわしく
   // ならないよう、特に意味を持たせない中間グレーにしている。
   function setActiveMoveTab(tab){
     window.__damekeActiveMoveTab = tab;
@@ -2901,6 +2609,9 @@ window.__damekeFmtFaintPct = fmtFaintPct;
         // "努力値(H/B)/ランク(B)" instead of a single "努力値/ランク(H/B)" that would misleadingly
         // suggest a rank for H too.
         resultRow(defCol, '努力値(H/'+defRef.key+')/ランク('+defRef.key+')', statText('defender','H','ev')+' / '+statText('defender',defRef.key,'ev')+' / '+signedRank('defender', defRef.key));
+      } else {
+        // 変化技でも行の数は同じにする(枠の高さが変わらないように)。
+        resultRow(atkCol, '努力値/ランク', '-'); resultRow(defCol, '努力値/ランク', '-');
       }
       // 特性/持ち物: 計算結果の表示用データ(CALC.getDisplayData)の名前と有効/無効の状態から表示する。
       var dd = lastResult ? window.DAMEKE_CALC.getDisplayData(lastResult) : null;
@@ -2961,6 +2672,7 @@ window.__damekeFmtFaintPct = fmtFaintPct;
       if (calcTable1) detail.appendChild(calcTable1);
     }
 
+    fitResultLines();
     requestAnimationFrame(function(){
       document.documentElement.style.setProperty('--v082h-fixed-panel-h', panel.offsetHeight + 'px');
     });
@@ -2988,6 +2700,12 @@ window.__damekeFmtFaintPct = fmtFaintPct;
       ro.observe(panel);
     }
   }
+  // 長い名前などで折り返すと固定枠の高さが変わってしまうので、1行に収まるまで文字を縮める。
+  function fitResultLines(){
+    if(!window.DAMEKE_FIT) return;
+    all('#v082hResultPanel .v082h-result-text-col > *').forEach(function(l){ window.DAMEKE_FIT(l, .5); });
+  }
+  window.addEventListener('resize', fitResultLines);
   function setupResult(){
     if(!document.querySelector('#panel-calculator .result-card > h2')) return;
     // 計算のたびに、その処理が終わった直後(マイクロタスク)に結果枠を1回描画する。
@@ -3001,7 +2719,7 @@ window.__damekeFmtFaintPct = fmtFaintPct;
   }
   function refreshAll(){ if(window.__damekeRefreshUsageUi) window.__damekeRefreshUsageUi(); updateAbilityButtons('attacker'); updateAbilityButtons('defender'); updateConditional(); updateConditional2(); updateMoveOrderSwapButton(); renderResult(); updateNatureStatColors('attacker'); updateNatureStatColors('defender'); updateReadOnlyStatRows('attacker'); updateReadOnlyStatRows('defender'); updateRemainingEvDisplay('attacker'); updateRemainingEvDisplay('defender'); if(window.__damekeUpdateMoveTypeColor) window.__damekeUpdateMoveTypeColor(); if(window.__damekeUpdateMove2TypeColor) window.__damekeUpdateMove2TypeColor(); }
   window.__damekeRefreshAll = refreshAll;
-  function bind(){ ['attackerSelect','defenderSelect'].forEach(function(id){ var e=q(id); if(e) e.addEventListener('change',function(){ setTimeout(refreshAll,0); }); }); ['moveSelect','attackerAbilitySelect','defenderAbilitySelect','attackerItemSelect','attackerTeraType','move2AttackerTeraType'].forEach(function(id){ var e=q(id); if(e) e.addEventListener('change',function(){ setTimeout(updateConditional,0); }); }); ['move2Select'].forEach(function(id){ var e=q(id); if(e) e.addEventListener('change',function(){ setTimeout(function(){ updateConditional2(); updateMoveOrderSwapButton(); },0); }); }); ['attackerAbilitySelect','defenderAbilitySelect'].forEach(function(id){ var e=q(id); if(e) e.addEventListener('change',function(){ if(window.__damekeApplyAbilityFieldAuto) window.__damekeApplyAbilityFieldAuto(e.value); }); }); ['attackerDoubleDamage','attackerSpecialState','move2AttackerSpecialState'].forEach(function(id){ var e=q(id); if(e) e.addEventListener('change',function(){ setTimeout(function(){ updateConditional(); updateConditional2(); },0); }); }); var swapMoveBtn=q('moveOrderSwapButton'); if(swapMoveBtn) swapMoveBtn.addEventListener('click', swapMoveOrder); }
+  function bind(){ ['attackerSelect','defenderSelect'].forEach(function(id){ var e=q(id); if(e) e.addEventListener('change',function(){ setTimeout(refreshAll,0); }); }); ['moveSelect','attackerAbilitySelect','defenderAbilitySelect','attackerItemSelect','attackerTeraType','move2AttackerTeraType'].forEach(function(id){ var e=q(id); if(e) e.addEventListener('change',function(){ setTimeout(updateConditional,0); }); }); ['move2Select'].forEach(function(id){ var e=q(id); if(e) e.addEventListener('change',function(){ setTimeout(function(){ updateConditional2(); updateMoveOrderSwapButton(); },0); }); }); ['attackerAbilitySelect','defenderAbilitySelect'].forEach(function(id){ var e=q(id); if(e) e.addEventListener('change',function(){ if(window.__damekeApplyAbilityFieldAuto) window.__damekeApplyAbilityFieldAuto(e.value); if(window.__damekeApplyEntryRank) window.__damekeApplyEntryRank(id.indexOf('attacker')===0 ? 'attacker' : 'defender', e.value); }); }); ['attackerDoubleDamage','attackerSpecialState','move2AttackerSpecialState'].forEach(function(id){ var e=q(id); if(e) e.addEventListener('change',function(){ setTimeout(function(){ updateConditional(); updateConditional2(); },0); }); }); var swapMoveBtn=q('moveOrderSwapButton'); if(swapMoveBtn) swapMoveBtn.addEventListener('click', swapMoveOrder); }
 
   function safeStep(name, fn){ try{ fn(); }catch(e){ if(window.console && console.error) console.error('[v082h] '+name+' failed:', e); } }
   function finalizeSearchCombos(){
@@ -3024,25 +2742,90 @@ window.__damekeFmtFaintPct = fmtFaintPct;
       if(beatSel) attachSearchCombo('beatUpAlly'+n);
     }
   }
-  function finalizeNumberPickers(){
-    all('.v082h-box input[type="number"]').forEach(function(input){
-      if(input.getAttribute('data-v082h-picker')) return;
-      if(/CurrentHp$/.test(input.id||'')) return; // has its own quick-set buttons already
+  // 小さい数の欄(回数・行動の段階など)は、その場の「− 値 ＋」にする。大きい数・6能力は common.js の入力パネル。
+  var STEP_SELECT_IDS = ['metronomeUseCount','stockpileCount','move2StockpileCount','attackerSpikes','defenderSpikes','helpingHandCount','steelSpiritCount'];
+  function finalizeNumberInputs(){
+    var N = window.DAMEKE_NUM; if(!N) return;
+    all('#panel-calculator input[type="number"]').forEach(function(input){
+      if(input.closest('.dameke-stat-src') || (input.step && input.step !== '1')) return;
       var mn=parseInt(input.min,10), mx=parseInt(input.max,10);
-      if(isNaN(mn) || isNaN(mx) || mx<=mn || (mx-mn)>40) return;
-      attachNumberPicker(input, mn, mx);
+      if(!isNaN(mn) && !isNaN(mx) && mx - mn <= 15) N.steppify(input);
     });
+    STEP_SELECT_IDS.forEach(function(id){ N.steppify(q(id)); });
   }
   function buildLayoutAndZones(){
     safeStep('installLayout', installLayout);
     safeStep('restructureConditions', restructureConditions);
     safeStep('finalizeSearchCombos', finalizeSearchCombos);
-    safeStep('finalizeNumberPickers', finalizeNumberPickers);
+    safeStep('finalizeNumberInputs', finalizeNumberInputs);
   }
   function initializeLayoutAndZones(){
     buildLayoutAndZones();
   }
   function init(){ document.body.classList.add('v082h-ui'); initializeLayoutAndZones(); setActiveSide('attacker'); bind(); refreshAll(); setupResult(); }
+  // ---- 折り畳みの見出し・タブに、いま入っている条件を出す ----
+  // 初期値と違う項目だけを、閉じた折り畳みの見出しの右に並べる(開いているときは中が見えるので出さない)。
+  function conditionText(el){
+    if(el.type === 'checkbox'){ if(!el.checked) return ''; }
+    else if(el.tagName === 'SELECT'){ if(el.selectedIndex <= 0) return ''; }
+    else if(el.type !== 'number' || el.value === '' || el.value === el.defaultValue) return '';
+    var id = el.id || '', iv = /_([HABCDS])_iv$/.exec(id);
+    if(iv) return iv[1] + el.value;
+    if(/Level$/.test(id)) return 'Lv' + el.value;
+    var lab = el.closest('label'); if(!lab) return '';
+    var name = Array.prototype.filter.call(lab.childNodes, function(n){ return n.nodeType === 3; }).map(function(n){ return n.textContent.trim(); }).join('');
+    if(el.type === 'checkbox') return name;
+    if(el.tagName === 'SELECT'){
+      var t = el.options[el.selectedIndex].textContent.trim();
+      return /^\d/.test(t) ? name.replace('回数', '') + t : t;
+    }
+    // もうどくの経過は、もうどくのときだけ意味がある。
+    if(/ToxicCount$/.test(id) && valueOf(id.replace('ToxicCount', 'Status')) !== 'もうどく') return '';
+    return name.replace('回数', '') + el.value;
+  }
+  function shownConditions(root){
+    return all('input,select', root).filter(function(el){ var l = el.closest('label'); return !(l && l.style.display === 'none'); }).map(conditionText).filter(Boolean);
+  }
+  var foldList = null;
+  // 特性・性格の候補の帯で、いま選んでいるものに印を付ける。
+  function markChosen(){
+    ['attacker','defender'].forEach(function(side){
+      [['v082hAbilityButtons_'+side, optionText(side+'AbilitySelect')], ['damekeUsageNatures_'+side, valueOf(side+'_nature')]].forEach(function(t){
+        all('button[data-value]', q(t[0])).forEach(function(b){ var on = b.dataset.value === t[1]; if(b.classList.contains('active') !== on || !b.hasAttribute('aria-pressed')){ b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); } });
+      });
+    });
+  }
+  function updateFoldStates(){
+    var panel = q('panel-calculator'); if(!panel || panel.hidden) return;
+    markChosen();
+    if(!foldList) foldList = all('details', panel).filter(function(d){ return !d.classList.contains('dameke-item-quick') && !d.closest('.result-card') && !d.classList.contains('v091-form-panel'); });
+    foldList.forEach(function(d){
+      var sm = d.querySelector('summary'), st = sm.querySelector('.dameke-fold-state');
+      if(!st){ st = make('span', 'dameke-fold-state'); sm.appendChild(st); }
+      var list;
+      if(d.classList.contains('dameke-move2-fold')){ var t = optionText('move2Select'); list = t && t !== 'なし' ? [t] : []; }
+      else list = shownConditions(d);
+      if(d === window.__damekeFieldFoldDetails){ var op = q('transformOpsDisplay'), ot = op ? op.textContent.trim() : ''; if(ot && ot !== 'なし') list.push(ot); }
+      var text = list.join('・');
+      if(st.textContent !== text) st.textContent = text;
+      d._damekeCount = list.length;
+    });
+    var counts = { field: window.__damekeFieldFoldDetails, attacker: document.querySelector('.v082h-cond-wrap > .v082h-attacker'), defender: document.querySelector('.v082h-cond-wrap > .v082h-defender') };
+    Object.keys(counts).forEach(function(k){
+      var b = document.querySelector('#damekeCalcTabs [data-side="'+k+'"] .dameke-tab-count'), n = counts[k] ? counts[k]._damekeCount || 0 : 0;
+      if(!b) return;
+      if(b.textContent !== String(n || '')) b.textContent = n || '';
+      b.hidden = !n;
+    });
+  }
+  function watchFoldStates(){
+    var queued = false;
+    function queue(){ if(queued) return; queued = true; requestAnimationFrame(function(){ queued = false; updateFoldStates(); }); }
+    document.addEventListener('change', queue); document.addEventListener('click', queue);
+    setInterval(function(){ if(!document.hidden) updateFoldStates(); }, 700);   // 履歴の呼び出し・攻防交代は change を出さない
+    updateFoldStates();
+  }
+  safeStep('watchFoldStates', function(){ setTimeout(watchFoldStates, 0); });
   window.__damekeInitV082h = init;
 })();
 
@@ -3276,6 +3059,7 @@ window.__damekeFmtFaintPct = fmtFaintPct;
     // ポケモン選択に伴い特性が自動設定された分も、天候・フィールドの自動入力トリガーの対象に含める
     // (setDefaultAbilityはsetSelectSilent経由で'change'を発火しないため、ここで直接呼ぶ)。
     if(window.__damekeApplyAbilityFieldAuto) window.__damekeApplyAbilityFieldAuto(firstAbilityName(p));
+    if(window.__damekeApplyEntryRank) window.__damekeApplyEntryRank(prefix, firstAbilityName(p), true);
     // Refresh visible ability chips when a form button commits a new Pokemon.
     // Keep the ability buttons synchronized with the committed Pokemon.
     var abilityHost = byIdLocal('v082hAbilityButtons_' + prefix) || byIdLocal('v082gAbilityButtons_' + prefix) || byIdLocal('v082fAbilityButtons_' + prefix);
@@ -3355,6 +3139,9 @@ window.__damekeFmtFaintPct = fmtFaintPct;
       return;
     }
     panel.classList.remove('v091-form-panel-empty');
+    // 1つの幅はどれも同じ。並べる数だけ、いちばん長い名前に合わせて決める。
+    var longest = Math.max.apply(null, candidates.map(function(c){ return String(c.formLabel || c.formKey || c.name).length; }));
+    buttons.style.setProperty('--dameke-form-cols', longest <= 4 ? 4 : longest <= 6 ? 3 : longest <= 10 ? 2 : 1);
     candidates.forEach(function(c){
       var btn = document.createElement('button');
       btn.type = 'button';
@@ -3498,6 +3285,7 @@ window.__damekeFmtFaintPct = fmtFaintPct;
   'use strict';
   var TRIGGERS = {
     'ひでり': ['weatherSelect', 'にほんばれ'],
+    'ひひいろのこどう': ['weatherSelect', 'にほんばれ'],
     'あめふらし': ['weatherSelect', 'あめ'],
     'すなおこし': ['weatherSelect', 'すなあらし'],
     'ゆきふらし': ['weatherSelect', 'ゆき'],
@@ -3507,6 +3295,7 @@ window.__damekeFmtFaintPct = fmtFaintPct;
     'ノーてんき': ['weatherSelect', 'ノーてんき・エアロック'],
     'エアロック': ['weatherSelect', 'ノーてんき・エアロック'],
     'エレキメイカー': ['fieldSelect', 'エレキフィールド'],
+    'ハドロンエンジン': ['fieldSelect', 'エレキフィールド'],
     'グラスメイカー': ['fieldSelect', 'グラスフィールド'],
     'ミストメイカー': ['fieldSelect', 'ミストフィールド'],
     'サイコメイカー': ['fieldSelect', 'サイコフィールド']
@@ -3528,6 +3317,46 @@ window.__damekeFmtFaintPct = fmtFaintPct;
       catch(e){ try{ var ev=document.createEvent('Event'); ev.initEvent('change', true, true); sel.dispatchEvent(ev); }catch(e2){} }
     }
     openFieldFold();
+  };
+
+  // ---- 場に出たときに自分のランクが上がる特性(20261222f) ----
+  // 天候・フィールドと同じく、相手によらず必ず起きるものだけを、特性を設定したときに自動で入力する
+  // (いかく・ダウンロードなど、相手しだいのものは入れない)。入力するだけなので、あとから手で変えられる。
+  // 別の特性・ポケモンに変えたら上げた分を戻す。ただし、手で変えたあとのランクには触らない。
+  var ENTRY_RANKS = { 'ふとうのけん':'A', 'ふくつのたて':'B', 'とくじょう':'C' };
+  // おもかげやどし(オーガポンのテラスタル)は、お面ごとに上がる能力が違う。
+  var MASK_RANKS = { 'オーガポン(みどり(テラスタル))':'S', 'オーガポン(いど(テラスタル))':'D', 'オーガポン(かまど(テラスタル))':'A', 'オーガポン(いしずえ(テラスタル))':'B' };
+  function entryKey(side, abilityName){
+    var name = String(abilityName || '').trim();
+    if(name !== 'おもかげやどし') return ENTRY_RANKS[name];
+    var sel = document.getElementById(side + 'Select');
+    return sel ? MASK_RANKS[sel.value] : undefined;
+  }
+  var entryRank = { attacker:null, defender:null };   // 自動で上げた記録 { key, before, after }
+  function rankInput(side, key){ return document.getElementById(side + '_' + key + '_rank'); }
+  function setRank(el, v){ if(el.value === String(v)) return; el.value = String(v); el.dispatchEvent(new Event('change', { bubbles:true })); }
+  window.__damekeApplyEntryRank = function(side, abilityName, pokemonChosen){
+    var rec = entryRank[side], el;
+    entryRank[side] = null;
+    var key = entryKey(side, abilityName);
+    if(rec && (el = rankInput(side, rec.key))){
+      // 同じ特性のまま(ザシアンの姿を変えたなど)なら二重に上げない。ランクを0に戻したあとでポケモンを選び直したときは上げ直す。
+      if(key === rec.key && !(pokemonChosen && (parseInt(el.value, 10) || 0) === 0)){ entryRank[side] = rec; return; }
+      if(key !== rec.key && el.value === String(rec.after)) setRank(el, rec.before);
+    }
+    if(!key || !(el = rankInput(side, key))) return;
+    var before = parseInt(el.value, 10) || 0, after = Math.min(6, before + 1);
+    entryRank[side] = { key:key, before:before, after:after };
+    setRank(el, after);
+  };
+  // 攻防交代ではランクも入れ替わるので、記録も入れ替える。
+  window.__damekeSwapEntryRank = function(){ var t = entryRank.attacker; entryRank.attacker = entryRank.defender; entryRank.defender = t; };
+  // 計算履歴の呼び出し: ランクは保存された値のまま使う(ここでは上げない)。+1 なら特性で上がった分とみなす。
+  window.__damekeResetEntryRank = function(){
+    ['attacker','defender'].forEach(function(side){
+      var ab = document.getElementById(side + 'AbilitySelect'), key = ab && entryKey(side, ab.value);
+      entryRank[side] = key ? { key:key, before:0, after:1 } : null;
+    });
   };
 })();
 

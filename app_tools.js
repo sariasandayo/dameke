@@ -353,6 +353,7 @@
     var target = q('panel-' + panelName);
     if(target) target.hidden = false;
     setActiveMenuItem(panelName);
+    if(window.DAMEKE_NUM) window.DAMEKE_NUM.close();   // 数値の入力パネルは画面を切り替えたら閉じる
     // エクスポートの選択モードは、画面を切り替えたら解除する(戻ってきたときは通常の一覧)。
     resetHistoryExport();
     if(window.__damekeResetPokemonTransfer) window.__damekeResetPokemonTransfer();
@@ -419,9 +420,12 @@
         d.open = true;
       });
     }
+    // 狭い画面のタブ(攻撃側/防御側/場/結果)で隠れている欄も、広い画面と同じく対象にする。
+    document.body.classList.add('dameke-capturing');
     try{
       collectVisibleIds(panel, ids);
     } finally {
+      document.body.classList.remove('dameke-capturing');
       move2Folds.forEach(function(f){ f.el.open = f.open; });
     }
     return ids;
@@ -481,6 +485,7 @@
 
   function restoreCalculatorState(state){
     writeStateWithOptionRebuild(state);
+    if(window.__damekeResetEntryRank) window.__damekeResetEntryRank();
     // Same principle as swapSides(): write values directly, then run the same sync/recalculate
     // sequence once at the end, rather than dispatching 'change' per field (which would trigger
     // the species-default handlers and overwrite what was just restored).
@@ -1413,6 +1418,7 @@
     var DdA = D();
     if(pokemon && DdA.isMegaForm && DdA.isMegaForm(pokemon) && Array.isArray(pokemon.abilities) && pokemon.abilities.length && pokemon.abilities.indexOf(loadAbility) < 0) loadAbility = pokemon.abilities[0];
     setVal(side+'AbilitySelect', loadAbility);
+    if(window.__damekeApplyEntryRank) window.__damekeApplyEntryRank(side, loadAbility);
     setVal(side+'ItemSelect', entry.itemId);
     // 技①・技②のテラスタル欄は選択肢が絞り込まれている場合があるため、直接.valueへ書き込む前に
     // 一旦全タイプへ選択肢を戻しておく(絞り込まれたままだと復元先の<option>が存在せず代入が
@@ -1918,7 +1924,7 @@
     var host = q('damekePokemonEditHost');
     host.innerHTML = '';
     var form = document.createElement('div');
-    form.className = 'dameke-pokemon-edit-form';
+    form.className = 'dameke-pokemon-edit-form'; form.setAttribute('data-num-scope', '');
     var headingRow = document.createElement('div');
     headingRow.className = 'dameke-pokemon-edit-heading-row';
     var heading = document.createElement('h3');
@@ -2104,7 +2110,7 @@
 
     // 7. Combined 努力値/実数値 table: rows = 努力値, 実数値; columns = HP/攻撃/防御/特攻/特防/素早さ
     var combinedTable = document.createElement('div');
-    combinedTable.className = 'dameke-pokemon-combined-stat-table';
+    combinedTable.className = 'dameke-pokemon-combined-stat-table dameke-num-table';
     var cornerCell = document.createElement('span');
     combinedTable.appendChild(cornerCell);
     STAT_KEYS_ALL.forEach(function(k){ var s=document.createElement('span'); s.className='dameke-pokemon-stat-head'; s.setAttribute('data-stat-key', k); s.textContent=STAT_LABELS_ALL[k]; combinedTable.appendChild(s); });
@@ -2117,7 +2123,7 @@
     var evRowLabel = document.createElement('span'); evRowLabel.className='dameke-pokemon-stat-head'; evRowLabel.textContent='努力値';
     combinedTable.appendChild(evRowLabel);
     STAT_KEYS_ALL.forEach(function(k){
-      var evInput = document.createElement('input'); evInput.type='number'; evInput.min='0'; evInput.max='32';
+      var evInput = document.createElement('input'); evInput.type='number'; evInput.min='0'; evInput.max='32'; evInput.setAttribute('data-num', 'ev:'+k);
       evInput.id = 'damekePokeEdit_ev_'+k;
       evInput.value = (entry.evs && entry.evs[k] != null) ? entry.evs[k] : '0';
       combinedTable.appendChild(evInput);
@@ -2125,11 +2131,11 @@
     var statRowLabel = document.createElement('span'); statRowLabel.className='dameke-pokemon-stat-head'; statRowLabel.textContent='実数値';
     combinedTable.appendChild(statRowLabel);
     STAT_KEYS_ALL.forEach(function(k){
-      var s = document.createElement('input'); s.type='number'; s.id = 'damekePokeEdit_actual_'+k; s.className='dameke-pokemon-actual-stat-cell dameke-pokemon-actual-stat-input';
+      var s = document.createElement('input'); s.type='number'; s.setAttribute('data-num', 'actual:'+k); s.id = 'damekePokeEdit_actual_'+k; s.className='dameke-pokemon-actual-stat-cell dameke-pokemon-actual-stat-input';
       combinedTable.appendChild(s);
     });
     var statWrapper = document.createElement('div');
-    statWrapper.className = 'dameke-pokemon-stat-wrapper';
+    statWrapper.className = 'dameke-pokemon-stat-wrapper'; statWrapper.setAttribute('data-num-slot', '');
     statWrapper.appendChild(combinedTable);
 
     // Remaining EV (out of 66, matching this app's own 0-32-scale total cap), live-updating.
@@ -2190,18 +2196,18 @@
     levelIvDetails.appendChild(levelIvSummary);
     var levelIvGrid = document.createElement('div');
     levelIvGrid.className = 'dameke-pokemon-edit-grid';
-    var levelInput = document.createElement('input'); levelInput.type='number'; levelInput.id='damekePokeEdit_level'; levelInput.min='1'; levelInput.max='100'; levelInput.className='dameke-pokemon-level-input';
+    var levelInput = document.createElement('input'); levelInput.type='number'; levelInput.setAttribute('data-num', 'iv:lv'); levelInput.id='damekePokeEdit_level'; levelInput.min='1'; levelInput.max='100'; levelInput.className='dameke-pokemon-level-input';
     levelInput.value = entry.level || '50';
     levelIvGrid.appendChild(makeField('レベル', levelInput));
     levelIvDetails.appendChild(levelIvGrid);
     var ivTable = document.createElement('div');
-    ivTable.className = 'dameke-pokemon-combined-stat-table dameke-pokemon-edit-iv-table';
+    ivTable.className = 'dameke-pokemon-combined-stat-table dameke-num-table dameke-pokemon-edit-iv-table';
     var ivCorner = document.createElement('span'); ivTable.appendChild(ivCorner);
     STAT_KEYS_ALL.forEach(function(k){ var s=document.createElement('span'); s.className='dameke-pokemon-stat-head'; s.setAttribute('data-stat-key', k); s.textContent=STAT_LABELS_ALL[k]; ivTable.appendChild(s); });
     var ivRowLabel = document.createElement('span'); ivRowLabel.className='dameke-pokemon-stat-head'; ivRowLabel.textContent='個体値';
     ivTable.appendChild(ivRowLabel);
     STAT_KEYS_ALL.forEach(function(k){
-      var ivInput = document.createElement('input'); ivInput.type='number'; ivInput.min='0'; ivInput.max='31';
+      var ivInput = document.createElement('input'); ivInput.type='number'; ivInput.min='0'; ivInput.max='31'; ivInput.setAttribute('data-num', 'iv:'+k);
       ivInput.id = 'damekePokeEdit_iv_'+k;
       ivInput.value = (entry.ivs && entry.ivs[k] != null) ? entry.ivs[k] : '31';
       ivTable.appendChild(ivInput);
@@ -2239,7 +2245,7 @@
 
     host.appendChild(form);
 
-    // Wire up: search combos + number pickers via the calculator's own bridged UX helpers
+    // Wire up: search combos via the calculator's own bridged UX helpers
     if(window.__damekeAttachSearchCombo){
       window.__damekeAttachSearchCombo('damekePokeEdit_pokemon');
       window.__damekeAttachSearchCombo('damekePokeEdit_ability');
@@ -2247,14 +2253,6 @@
       window.__damekeAttachSearchCombo('damekePokeEdit_nature');   // 候補一覧に採用率を出すため、性格も検索つきの欄にする
       for(var mi=1;mi<=4;mi++) window.__damekeAttachSearchCombo('damekePokeEdit_move'+mi);
     }
-    if(window.__damekeAttachNumberPicker){
-      window.__damekeAttachNumberPicker(levelInput, 1, 100);
-      STAT_KEYS_ALL.forEach(function(k){
-        window.__damekeAttachNumberPicker(q('damekePokeEdit_iv_'+k), 0, 31);
-        window.__damekeAttachNumberPicker(q('damekePokeEdit_ev_'+k), 0, 32);
-      });
-    }
-
     // Ability options: already populated by rebuildAbilityField() above (both the single-field
     // and split メガ前/メガ後 cases). A further refreshAbilityOptionsInEditForm() call here would
     // repopulate #damekePokeEdit_ability from pokemonSel.value directly -- which, when a Mega

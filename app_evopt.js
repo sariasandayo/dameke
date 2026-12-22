@@ -70,7 +70,7 @@
       return;
     }
     var table = document.createElement('div');
-    table.className = 'dameke-adjust-evspec-table';
+    table.className = 'dameke-adjust-evspec-table dameke-num-table';
     table.style.gridTemplateColumns = '3.4em repeat(6,minmax(1.375rem,4em))';
     var corner = document.createElement('div'); table.appendChild(corner);
     buildStatHeadRow(table, currentNature);
@@ -82,7 +82,7 @@
     STAT_KEYS.forEach(function(k){
       var cell = document.createElement('div'); cell.className='dameke-adjust-evspec-cell';
       var input = document.createElement('input');
-      input.type='number'; input.min='0'; input.max='32';
+      input.type='number'; input.min='0'; input.max='32'; input.setAttribute('data-num', 'ev:'+k);
       input.className='dameke-adjust-evspec-input';
       input.value = currentEvs[k];
       input.addEventListener('change', function(){
@@ -100,7 +100,7 @@
     STAT_KEYS.forEach(function(k){
       var cell = document.createElement('div'); cell.className='dameke-adjust-evspec-cell';
       var input = document.createElement('input');
-      input.type='number';
+      input.type='number'; input.setAttribute('data-num', 'actual:'+k);
       // Restrict to this stat's achievable range for the current nature (EV0 - EV32), per request.
       var evs0 = Object.assign({}, currentEvs); evs0[k]=0;
       var evs32 = Object.assign({}, currentEvs); evs32[k]=32;
@@ -280,7 +280,7 @@
     var rowLabel = document.createElement('span'); rowLabel.className='dameke-pokemon-stat-head'; rowLabel.textContent='個体値'; host.appendChild(rowLabel);
     STAT_KEYS.forEach(function(k){
       var input = document.createElement('input');
-      input.type='number'; input.min='0'; input.max='31';
+      input.type='number'; input.min='0'; input.max='31'; input.setAttribute('data-num', 'iv:'+k);
       input.value = currentIvs[k];
       input.addEventListener('change', function(){
         currentIvs[k] = Math.max(0, Math.min(31, parseInt(input.value,10)||0));

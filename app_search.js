@@ -243,9 +243,9 @@
     var row = document.createElement('div');
     row.className = 'dameke-search-range-row';
     var lab = document.createElement('span'); lab.className='dameke-search-range-label'; lab.textContent=label;
-    var lo = document.createElement('input'); lo.type='number'; lo.className='dameke-search-range-input'; lo.value = bounds[0]; lo.min = bounds[0]; lo.max = bounds[1];
+    var lo = document.createElement('input'); lo.type='number'; lo.placeholder='下限'; lo.setAttribute('data-num-label', label+' の下限'); if(key==='weight') lo.step='0.1'; lo.className='dameke-search-range-input'; lo.value = bounds[0]; lo.min = bounds[0]; lo.max = bounds[1];
     var tilde = document.createElement('span'); tilde.textContent='〜';
-    var hi = document.createElement('input'); hi.type='number'; hi.className='dameke-search-range-input'; hi.value = bounds[1]; hi.min = bounds[0]; hi.max = bounds[1];
+    var hi = document.createElement('input'); hi.type='number'; hi.placeholder='上限'; hi.setAttribute('data-num-label', label+' の上限'); if(key==='weight') hi.step='0.1'; hi.className='dameke-search-range-input'; hi.value = bounds[1]; hi.min = bounds[0]; hi.max = bounds[1];
     function targetRange(){ return key==='total' ? filters.totalRange : key==='weight' ? filters.weightRange : filters.statRange[key]; }
     targetRange()[0] = bounds[0]; targetRange()[1] = bounds[1];
     // The HTML min/max attributes alone don't stop every path a value can get out of range
@@ -361,9 +361,9 @@
         typeSel.value = cond.type;
         var catSel = makeCompactSelect([{id:'物理',name:'物理'},{id:'特殊',name:'特殊'},{id:'変化',name:'変化'}], '分類指定なし');
         catSel.value = cond.category;
-        var powerInput = document.createElement('input'); powerInput.type='number'; powerInput.placeholder='威力下限';
+        var powerInput = document.createElement('input'); powerInput.type='number'; powerInput.placeholder='威力下限'; powerInput.min='0'; powerInput.max='999'; powerInput.setAttribute('data-num-soft','250');
         powerInput.value = cond.minPower==null ? '' : cond.minPower;
-        var accInput = document.createElement('input'); accInput.type='number'; accInput.placeholder='命中下限';
+        var accInput = document.createElement('input'); accInput.type='number'; accInput.placeholder='命中下限'; accInput.min='0'; accInput.max='100';
         accInput.value = cond.minAccuracy==null ? '' : cond.minAccuracy;
         var ppSel = makeCompactSelect(moveFilterPpValues.map(function(v){ return {id:String(v), name:String(v)}; }), 'PP指定なし');
         ppSel.value = cond.pp==null ? '' : String(cond.pp);
@@ -390,8 +390,8 @@
         nameSel.addEventListener('change', function(){ filters.moveConditions[idx].name = nameSel.value; updateExclusivity(); renderResults(); });
         typeSel.addEventListener('change', function(){ filters.moveConditions[idx].type = typeSel.value; updateExclusivity(); renderResults(); });
         catSel.addEventListener('change', function(){ filters.moveConditions[idx].category = catSel.value; updateExclusivity(); renderResults(); });
-        powerInput.addEventListener('input', function(){ filters.moveConditions[idx].minPower = powerInput.value===''?null:parseInt(powerInput.value,10); updateExclusivity(); renderResults(); });
-        accInput.addEventListener('input', function(){ filters.moveConditions[idx].minAccuracy = accInput.value===''?null:parseInt(accInput.value,10); updateExclusivity(); renderResults(); });
+        ['input','change'].forEach(function(ev){ powerInput.addEventListener(ev, function(){ filters.moveConditions[idx].minPower = powerInput.value===''?null:parseInt(powerInput.value,10); updateExclusivity(); renderResults(); }); });
+        ['input','change'].forEach(function(ev){ accInput.addEventListener(ev, function(){ filters.moveConditions[idx].minAccuracy = accInput.value===''?null:parseInt(accInput.value,10); updateExclusivity(); renderResults(); }); });
         ppSel.addEventListener('change', function(){ filters.moveConditions[idx].pp = ppSel.value===''?null:parseInt(ppSel.value,10); updateExclusivity(); renderResults(); });
         contactSel.addEventListener('change', function(){ filters.moveConditions[idx].contact = contactSel.value; updateExclusivity(); renderResults(); });
         targetSel.addEventListener('change', function(){ filters.moveConditions[idx].target = targetSel.value; updateExclusivity(); renderResults(); });
@@ -406,9 +406,10 @@
 
     var statRangeTitle = document.createElement('div'); statRangeTitle.className='dameke-adjust-nature-title dameke-search-section-gap'; statRangeTitle.textContent='種族値の範囲（空欄で指定なし）';
     host.appendChild(statRangeTitle);
-    STAT_KEYS.forEach(function(k){ buildStatRangeRow(host, k, k, bounds[k]); });
-    buildStatRangeRow(host, '合計', 'total', bounds.total);
-    buildStatRangeRow(host, 'おもさ', 'weight', bounds.weight);
+    var rangeGrid = document.createElement('div'); rangeGrid.className = 'dameke-search-range-grid'; host.appendChild(rangeGrid);
+    STAT_KEYS.forEach(function(k){ buildStatRangeRow(rangeGrid, k, k, bounds[k]); });
+    buildStatRangeRow(rangeGrid, '合計', 'total', bounds.total);
+    buildStatRangeRow(rangeGrid, 'おもさ', 'weight', bounds.weight);
 
     var checksRow = document.createElement('div'); checksRow.className='dameke-speed-cond-row dameke-search-section-gap';
     var finalLabel = document.createElement('label'); finalLabel.className='check';
@@ -706,7 +707,7 @@
     }).join('');
     return '<svg viewBox="0 0 '+size+' '+size+'" class="dameke-search-detail-radar" role="img" aria-label="種族値レーダーチャート">'
       + rings + axisLines + ringLabels
-      + '<polygon points="'+dataPoints+'" fill="rgba(37,99,235,.32)" stroke="#2563eb" stroke-width="1.5"/>'
+      + '<polygon points="'+dataPoints+'" fill="rgba(47,98,173,.32)" stroke="#2f62ad" stroke-width="1.5"/>'
       + labels
       + '</svg>';
   }
@@ -957,8 +958,8 @@
 
     var typeF = makeCompactSelect(ALL_TYPES.map(function(t){return {id:t,name:t};}), 'タイプ指定なし');
     var catF = makeCompactSelect([{id:'物理',name:'物理'},{id:'特殊',name:'特殊'},{id:'変化',name:'変化'}], '分類指定なし');
-    var powerF = document.createElement('input'); powerF.type='number'; powerF.placeholder='威力の下限';
-    var accF = document.createElement('input'); accF.type='number'; accF.placeholder='命中の下限';
+    var powerF = document.createElement('input'); powerF.type='number'; powerF.placeholder='威力の下限'; powerF.min='0'; powerF.max='999'; powerF.setAttribute('data-num-soft','250');
+    var accF = document.createElement('input'); accF.type='number'; accF.placeholder='命中の下限'; accF.min='0'; accF.max='100';
     var ppValues = Array.from(new Set(SELECTABLE_MOVES.map(function(m){ return m.pp; }).filter(function(v){ return v!=null; }))).sort(function(a,b){return a-b;});
     var ppF = makeCompactSelect(ppValues.map(function(v){ return {id:String(v), name:String(v)}; }), 'PP指定なし');
     var contactF = makeCompactSelect([{id:'true',name:'接触'},{id:'false',name:'非接触'}], '接触指定なし');
@@ -981,8 +982,8 @@
     nameF.addEventListener('input', function(){ moveListFilter.name = nameF.value; updateMoveFilterExclusivity(); renderMoveList(); });
     typeF.addEventListener('change', function(){ moveListFilter.type = typeF.value; updateMoveFilterExclusivity(); renderMoveList(); });
     catF.addEventListener('change', function(){ moveListFilter.category = catF.value; updateMoveFilterExclusivity(); renderMoveList(); });
-    powerF.addEventListener('input', function(){ moveListFilter.minPower = powerF.value===''?null:parseInt(powerF.value,10); updateMoveFilterExclusivity(); renderMoveList(); });
-    accF.addEventListener('input', function(){ moveListFilter.minAccuracy = accF.value===''?null:parseInt(accF.value,10); updateMoveFilterExclusivity(); renderMoveList(); });
+    ['input','change'].forEach(function(ev){ powerF.addEventListener(ev, function(){ moveListFilter.minPower = powerF.value===''?null:parseInt(powerF.value,10); updateMoveFilterExclusivity(); renderMoveList(); }); });
+    ['input','change'].forEach(function(ev){ accF.addEventListener(ev, function(){ moveListFilter.minAccuracy = accF.value===''?null:parseInt(accF.value,10); updateMoveFilterExclusivity(); renderMoveList(); }); });
     ppF.addEventListener('change', function(){ moveListFilter.pp = ppF.value===''?null:parseInt(ppF.value,10); updateMoveFilterExclusivity(); renderMoveList(); });
     contactF.addEventListener('change', function(){ moveListFilter.contact = contactF.value; updateMoveFilterExclusivity(); renderMoveList(); });
     targetF.addEventListener('change', function(){ moveListFilter.target = targetF.value; updateMoveFilterExclusivity(); renderMoveList(); });

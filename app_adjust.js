@@ -249,7 +249,7 @@
     return rows;
   }
 
-  var NATURE_COLORS = ['#2563eb', '#dc2626', '#059669', '#d97706', '#7c3aed', '#0891b2'];
+  var NATURE_COLORS = ['#2f62ad', '#d0382b', '#059669', '#d97706', '#7c3aed', '#0891b2'];
   function renderSweepGraph(host, lines, natures, hpRef, range, statKey){
     var w = 640, h = 340, padL = 68, padR = 16, padT = 16, padB = 36;
     var innerW = w - padL - padR, innerH = h - padT - padB;
@@ -413,7 +413,7 @@
     var spec = manualEvSpec[side];
     var base = pokemon.baseStats;
     var table = document.createElement('div');
-    table.className = 'dameke-adjust-evspec-table';
+    table.className = 'dameke-adjust-evspec-table dameke-num-table';
     table.style.gridTemplateColumns = '3.4em repeat(6,minmax(1.375rem,3.4em))';
     var corner = document.createElement('div');
     table.appendChild(corner);
@@ -426,6 +426,7 @@
       cell.className = 'dameke-adjust-evspec-cell';
       var input = document.createElement('input');
       input.type = 'number'; input.min = '0'; input.max = '32'; input.placeholder = '-';
+      input.setAttribute('data-num', 'ev:'+k); input.setAttribute('data-num-empty', '1');   // 空欄=指定なし
       input.className = 'dameke-adjust-evspec-input';
       input.value = spec[k] != null ? spec[k] : '';
       input.addEventListener('change', function(){
@@ -705,7 +706,7 @@
     var host = q('damekeBulkTable');
     host.innerHTML = '';
     var table = document.createElement('div');
-    table.className = 'dameke-adjust-evspec-table';
+    table.className = 'dameke-adjust-evspec-table dameke-num-table';
     table.style.gridTemplateColumns = '3.4em repeat(6,minmax(1.375rem,3.6em))';
     var displayNature = bulkNature || bBoostNatureFor(snapshot.defender); // used only for showing a plausible 実数値 while typing (not for coloring); doesn't affect optimization
     var corner = document.createElement('div'); table.appendChild(corner);
@@ -718,7 +719,7 @@
     BULK_STAT_KEYS.forEach(function(k){
       var cell = document.createElement('div'); cell.className='dameke-adjust-evspec-cell';
       var input = document.createElement('input');
-      input.type='number'; input.min='0'; input.max='32';
+      input.type='number'; input.min='0'; input.max='32'; input.setAttribute('data-num', 'ev:'+k);
       input.className='dameke-adjust-evspec-input';
       input.value = bulkEvSpec[k] || 0;
       input.addEventListener('change', function(){
@@ -733,7 +734,7 @@
     BULK_STAT_KEYS.forEach(function(k){
       var cell = document.createElement('div'); cell.className='dameke-adjust-evspec-cell';
       var input = document.createElement('input');
-      input.type='number';
+      input.type='number'; input.setAttribute('data-num', 'actual:'+k);
       var lo = computeDefenderActualStat(snapshot, k, 0, displayNature, bulkEvSpec);
       var hi = computeDefenderActualStat(snapshot, k, 32, displayNature, bulkEvSpec);
       input.min = String(lo); input.max = String(hi);

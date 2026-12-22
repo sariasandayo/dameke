@@ -344,6 +344,7 @@
       window.__damekeAttachSearchCombo('damekeSpeedPokemon');
     }
 
+    if(window.DAMEKE_NUM) window.DAMEKE_NUM.steppify(q('damekeSpeedRank'));
     ['damekeSpeedPokemon','damekeSpeedAbility','damekeSpeedItem','damekeSpeedAbilityActivate','damekeSpeedRank','damekeSpeedMyParalysis','damekeSpeedMyTailwind','damekeSpeedMySwamp'].forEach(function(id){
       var el = q(id);
       if(el) el.addEventListener('change', renderPlayerSection);
